@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -125,9 +126,9 @@ def test_crew_mode_asks_for_acc_and_direct_sends_the_request_as_is(tmp_path):
     direct = _go(tmp_path, FakeOrca(), [], job_id="a-2", mode="direct")
     jobs = tmp_path / "jobs"
     crew_prompt = (jobs / "a-1.prompt.md").read_text(encoding="utf-8")
-    # a one-shot crew chief starts each lane engineer with `ACC launch --engineer` and waits on it
+    assert "ACC launch --direct" in crew_prompt
     assert "sem Orca" not in crew_prompt
-    assert "ACC launch --engineer" in crew_prompt
+    assert "ACC launch --engineer" not in crew_prompt
     assert "pull request is open" in crew_prompt
     assert (jobs / "a-2.prompt.md").read_text(encoding="utf-8") == _brief(tmp_path).read_text(encoding="utf-8")
     assert json.loads((jobs / "a-2.meta.json").read_text(encoding="utf-8"))["mode"] == "direct"
@@ -138,7 +139,7 @@ def test_script_never_inlines_the_request_and_keeps_pid_log_rc(tmp_path):
     _go(tmp_path, FakeOrca(), [], job_id="j1")
     script = (tmp_path / "jobs" / "j1.run.sh").read_text(encoding="utf-8")
     assert "olá" not in script and "$HOME stays" not in script
-    for piece in ('echo $$ > ', "j1.pid", "timeout 4h opencode run --standalone --auto -m omni/pensar",
+    for piece in ('echo $$ > ', "j1.pid", "timeout 4h opencode run --standalone --auto -m \"$pin\"",
                   '"$(cat ', "j1.prompt.md", "< /dev/null", "| tee ", "j1.log", "${PIPESTATUS[0]}", "j1.rc",
                   "export CREW_CHIEF_JOB_ID=j1", "export CREW_CHIEF_COORDINATOR=opencode:omni/pensar"):
         assert piece in script, piece
@@ -153,7 +154,7 @@ def test_launcher_env_reaches_the_terminal(tmp_path, monkeypatch):
 @pytest.mark.parametrize("agent,piece", [("claude", "claude -p --dangerously-skip-permissions --model m1"),
                                          ("codex", "codex exec --dangerously-bypass-approvals-and-sandbox -m m1")])
 def test_other_agents(tmp_path, agent, piece):
-    _go(tmp_path, FakeOrca(), [], job_id="j3", agent=agent, model="m1")
+    _go(tmp_path, FakeOrca(), [], job_id="j3", mode="direct", agent=agent, model="m1")
     assert piece in (tmp_path / "jobs" / "j3.run.sh").read_text(encoding="utf-8")
 
 
@@ -298,7 +299,7 @@ def test_cli_engineer_without_slug_or_lane_is_an_error(tmp_path, capsys):
 
 
 def test_model_with_the_agent_prefix_from_pick(tmp_path):
-    _go(tmp_path, FakeOrca(), [], job_id="j9", model="opencode:omni/agir")
+    _go(tmp_path, FakeOrca(), [], job_id="j9", mode="direct", model="opencode:omni/agir")
     script = (tmp_path / "jobs" / "j9.run.sh").read_text(encoding="utf-8")
     assert "-m omni/agir" in script and "opencode:omni/agir" not in script.replace("CREW_CHIEF_COORDINATOR=opencode:omni/agir", "")
 
@@ -333,6 +334,14 @@ def _run_script(tmp_path, ledger_home, agent, deliver_at, mode="crew"):
     if os.name != "nt" and not shutil.which("timeout"):  # macOS without coreutils: the script needs one
         (fake / "timeout").write_text('#!/bin/bash\nshift\nexec "$@"\n', encoding="utf-8", newline="\n")
         (fake / "timeout").chmod(0o755)
+    probe = tmp_path / "probe.py"
+    probe.write_text("""import json, sys
+assert sys.argv[1] == 'my-team'
+print(json.dumps([dict(model='omni/pensar', cost='included', fallback=False)]))
+""", encoding="utf-8")
+    (ledger_home / "chief.toml").write_text(
+        'combo="my-team"\nmodels=["omni/pensar"]\nprobe=' + json.dumps([sys.executable, str(probe)]),
+        encoding="utf-8")
     _go(tmp_path, FakeOrca(), [], job_id="r1", agent=agent, mode=mode)
     env = {**os.environ, "PATH": str(fake) + os.pathsep + os.environ["PATH"], "FAKE_COUNT": str(tmp_path / "n"),
            "FAKE_CALLS": str(tmp_path / "calls"), "FAKE_DELIVER_AT": str(deliver_at),
@@ -346,6 +355,7 @@ def _run_script(tmp_path, ledger_home, agent, deliver_at, mode="crew"):
 def test_crew_chief_that_stops_early_is_resumed_in_its_own_session(tmp_path, ledger_home):
     calls, rc, log = _run_script(tmp_path, ledger_home, "opencode", deliver_at=2)
     assert rc == 0 and len(calls) == 2
+    assert all("-m omni/pensar" in call for call in calls)
     assert "--session ses_acc-r1" in calls[0] and "--session ses_acc-r1" in calls[1]
     assert "ACC summary" in calls[1] and "ACC" in calls[0]
     assert "retomada 1 de 3" in log and "I will wait" in log
@@ -430,7 +440,9 @@ def test_engineer_launched_from_a_crew_chief_records_its_parent(tmp_path, monkey
 def test_crew_script_waits_for_its_engineers_before_each_resume(tmp_path):
     _go(tmp_path, FakeOrca(ready=False), [], job_id="chefe-2")
     script = (tmp_path / "jobs" / "chefe-2.run.sh").read_text(encoding="utf-8")
+    assert script.index("verify_chief\n") < script.index("timeout 4h opencode")
     assert script.index("wait-children chefe-2") < script.index("retomada $n de")
+    assert script.index("retomada $n de") < script.rindex("verify_chief") < script.rindex("timeout 4h opencode")
 
 
 def test_wait_children_returns_when_no_engineer_works(tmp_path, monkeypatch):
@@ -464,3 +476,33 @@ def test_crew_script_gives_up_waiting_once_and_records_a_failed_cd(tmp_path):
     script = (tmp_path / "jobs" / "chefe-5.run.sh").read_text(encoding="utf-8")
     assert '[ -n "$desistiu" ]' in script and "desistiu=1" in script and "--job-dir" in script
     assert "|| { echo 1 >" in script
+
+
+def test_no_weak_decision_during_outage(tmp_path, monkeypatch, capsys):
+    from crew_chief import chief
+
+    policy = tmp_path / "chief.toml"
+    policy.write_text('combo="team"\nmodels=["strong"]\nprobe=' + json.dumps([sys.executable]))
+    state = tmp_path / "run.retry.json"
+    routes = [{"model": "weak", "cost": "included", "fallback": False},
+              {"model": "strong", "cost": "free", "fallback": False},
+              {"model": "strong", "cost": "included", "fallback": True}]
+    delays = []
+
+    def probe(args, **kwargs):
+        assert args[-2:] == ["team", "codex"]
+        return subprocess.CompletedProcess(args, 0, json.dumps(routes))
+
+    def retry(delay):
+        assert json.loads(state.read_text())["retry_at"] > chief.time.time()
+        delays.append(delay)
+        assert len(delays) <= 2
+        if len(delays) == 2:
+            routes.append({"model": "strong", "cost": "included", "fallback": False})
+
+    monkeypatch.setattr(chief.subprocess, "run", probe)
+    monkeypatch.setattr(chief.time, "sleep", retry)
+    assert chief.wait(policy, state, "codex", "") == "strong"
+    assert delays == [60, 120] and not state.exists()
+    assert capsys.readouterr().err.count("no verified chief") == 1
+    assert chief.available(policy, "codex", "weak") is None

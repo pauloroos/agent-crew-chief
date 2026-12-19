@@ -8,6 +8,12 @@ Versions up to 0.4.4 were developed in the repository now archived as
 [`agent-crew-chief-legacy`](https://github.com/pauloroos/agent-crew-chief-legacy),
 which keeps their full history, releases and changelog.
 
+## [Unreleased]
+
+- Dispatch drivers directly in up to four independent lanes. Ready Plane cards with scope and acceptance criteria skip approval. Serialize coupled work, limit corrections and model changes, and require one independent reviewer only at high risk. Verify dispatch termination and exclusive ownership before cleanup.
+- Breaking change for crew launches: configure machine-local `chief.toml` and a trusted route probe. Pin the verified chief at startup and resume, preserving the session and backing off with one alert when unavailable.
+- Enforce empty model lists, exclusions and the tighter cost ceiling. `pick --json` returns 1 without a candidate. `models --json` also works without a file.
+
 ## [0.18.0] - 2026-11-22
 
 ### Added

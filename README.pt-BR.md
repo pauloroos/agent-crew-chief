@@ -4,9 +4,9 @@
 
 # agent-crew-chief
 
-**Agentes de código em paralelo, uma spec antes, e uma nota para cada modelo.**
+**Um chefe, pilotos independentes e uma nota para cada tarefa.**
 
-Você dá um pedido ao seu agente. Ele escreve uma spec curta quando o pedido não é pequeno, divide o trabalho em trilhas (uma branch cada), roda as trilhas ao mesmo tempo, com o [Orca](https://github.com/stablyai/orca) ou com worktrees git simples, revisa e dá nota a cada job, e entrega um pull request. As notas dizem qual modelo escolher da próxima vez.
+Passe ao agente um pedido ou um card pronto do Plane. Ele despacha pilotos diretamente em worktrees isolados com [Orca](https://github.com/stablyai/orca) ou Git, verifica cada tarefa e entrega um pull request.
 
 [![CI](https://github.com/pauloroos/agent-crew-chief/actions/workflows/ci.yml/badge.svg)](https://github.com/pauloroos/agent-crew-chief/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/pauloroos/agent-crew-chief?color=f59e0b)](https://github.com/pauloroos/agent-crew-chief/releases/latest)
@@ -35,109 +35,57 @@ minúsculo que vem com o ACC.
 
 ## O método Pit Wall
 
-O ACC roda cada job como um **Stint**: um piloto no seu worktree de trilha,
-verificado por um engenheiro de corrida e depois pelo chefe de equipe.
-Mudanças arriscadas ganham olhos independentes antes de serem aceitas, e as
-tentativas repetidas começam limpas.
+O chefe despacha os pilotos diretamente. O engenheiro de corrida é opcional com
+`ACC launch --engineer`. Cada card gera uma branch de integração e um pull request.
 
-### A equipe
+1. Um card pronto no Plane com escopo e critérios de aceite já aprova aquele escopo.
+   O `ACC spec-import` preserva a spec aprovada e registra o SHA-256 em
+   `approved.json`. Nos demais pedidos grandes, há uma spec e uma parada para
+   aprovação. Rodadas sem supervisão registram as premissas e seguem.
+2. Planeje até quatro trilhas independentes. Execute em série mudanças nos mesmos
+   arquivos, contratos em alteração, migrações compartilhadas e dependências, até entre cards.
+3. Escolha com `ACC pick --kind code --json --max-cost included`. O ritmo (pace)
+   define o teto padrão (eco free, race e push included). Pilotos gratuitos exigem
+   autorização, baixo risco e teste objetivo. Trabalho pago exige autorização.
+   Exclua modelos inadequados. Vale o menor teto entre a opção e `CREW_CHIEF_MAX_COST`.
+   Só a ausência dos arquivos de modelos permite usar apenas o histórico. Lista
+   vazia ou ausência de candidato retorna código 1 e erro JSON com pick nulo. Não despache.
+4. Cada **Stint** usa um worktree da trilha e `templates/driver.md`. O chefe lê o
+   diff, repete o teste e registra a nota com `ACC record`. Cabe um pit stop por
+   tentativa sobre o trabalho existente e um **Relay** por tarefa no mesmo teto.
+   Repita `--exclude agente:modelo` para cada modelo que falhou. Fresh tyres exige
+   despacho encerrado, base conferida e worktree exclusivo antes de reset ou
+   limpeza. Na dúvida, preserve o trabalho.
+5. A vistoria (**Scrutineering**) só vale para risco alto (autenticação, dinheiro,
+   dados, concorrência). Use piloto forte e um fiscal forte de outra família em
+   modo de leitura. Se faltar fiscal, mantenha a revisão pendente. Confira os
+   achados e registre a nota como `review`.
+6. Integre as trilhas, rode a suíte e `ACC smoke`, faça push da branch de trabalho
+   conforme as regras do repositório e abra o PR para o dono.
 
-- **Chefe de equipe** (crew chief) — o agente com quem você conversa. Faz a
- spec, planeja, escolhe modelos, segura a parada de aprovação, despacha um
- engenheiro de corrida por trilha, confere os relatórios das trilhas, dá nota
- aos engenheiros, faz o merge e entrega.
-- **Engenheiro de corrida** (race engineer) — um por trilha. Coordena só aquela
- trilha: larga os pilotos, roda Stint / Relay / Pneus novos / Vistoria,
- registra notas, manda o relatório da trilha. Brief: `templates/race-engineer.md`.
-- **Piloto** (driver) — o agente que faz um job no worktree da trilha.
-- **Fiscal** (scrutineer) — revisor só leitura de jobs de risco alto (por ritmo).
- Avaliado como trabalho de `review`.
+### Autorize o chefe
 
-- **Pneus novos** (Fresh tyres): antes de cada nova tentativa, o worktree da
- trilha volta ao commit que tinha antes do job (`git reset --hard <start>` +
- `git clean -fd`). O próximo piloto nunca herda edições de uma tentativa falha.
-- **Relay**: um stint reprovado passa o job adiante. A tentativa 2 usa outro
- modelo (`ACC pick --kind <k> --exclude <falhou>`), mesma faixa permitida; a
- tentativa 3 sobe uma faixa de custo. Depois de três falhas, o engenheiro de corrida
- conserta ou para a trilha.
-- **Vistoria** (Scrutineering): jobs de risco alto (auth, dinheiro, perda de
- dados, concorrência) ganham dois fiscais paralelos, só leitura. Nenhum pode
- compartilhar a família de modelos do piloto (é regra, não preferência).
- Achados confirmados voltam para o mesmo modelo do piloto numa sessão nova
- (**pit stop**); cada pit stop é sua própria nota ("(pit stop n)" no título
- do job). No máximo 2 pit stops, depois passa ou Relay. O engenheiro de
- corrida faz sua própria passagem pelo caminho arriscado: uma passagem sem
- achados não é prova. Fiscais que deixam passar um problema real perdem nota;
- cada fiscal é avaliado como trabalho de `review`.
-- **Risco** (`low`/`normal`/`high`) é definido por job no plano. Só `high`
- adiciona Vistoria por padrão.
-- **Ritmo** (pace) é definido por pedido: `eco` (só grátis), `race` (padrão,
- mais barato bom), `push` (pode começar em included, vistoria em todo job
- não-low). Modelos pagos são usados só quando você diz. Exemplo: "ACC, faz X,
- ritmo push".
+Antes de usar `ACC launch --crew` (padrão), coloque os IDs fortes aprovados em ordem
+de preferência em `~/.crew-chief/chief.toml` (ou `$CREW_CHIEF_HOME/chief.toml`).
+Substitua os valores do exemplo.
 
-| Ritmo | Pilotos | Vistoria | Fiscais | `--max-cost` implícito |
-| --- | --- | --- | --- | --- |
-| `eco` | só grátis | risco alto | só grátis | `free` |
-| `race` | mais barato bom (`ACC pick`) | risco alto | grátis + included | `included` |
-| `push` | pode começar em included | todo job exceto low risk | grátis + included | `included` |
-
-Veja `skill/crew-chief/pit-wall.md` para as regras completas.
-
-## Como funciona
-
-```text
-pedido
-  │
-  ├─ pequeno? ────────────────────────────┐
-  ▼                                       │
-spec: perguntas (≤5) → spec.md, tasks.md  │
-  │   commit em acc/<slug>                │
-  ▼                                       ▼
-trilhas: uma branch cada, acc/<slug>-<trilha>
-  │
-  ▼
-escolhe um modelo por job (ACC pick) ── sua aprovação (só com spec)
-  │
-  ▼
-chefe de equipe despacha um engenheiro de corrida por trilha
-  │
-  ▼
-engenheiros rodam pilotos em paralelo ── acompanha: Orca, ou logs + git
-  │
-  ▼
-engenheiro revisa, registra notas; chefe confere relatórios das trilhas
-  │   reprovou → relay com outro modelo
-  ▼
-merge das trilhas em acc/<slug> → testes → push → pull request (você faz o merge)
+```toml
+combo = "chefe-rdl"
+models = ["provider/strong-a", "provider/strong-b"]
+probe = ["/opt/team/check-route"]
 ```
 
-1. **Spec antes.** Para um pedido que não é pequeno, o chefe de equipe faz as
-   perguntas cuja resposta muda o que vai ser feito (no máximo 5, numa mensagem
-   só), depois escreve `specs/<NNN>-<slug>/spec.md` e `tasks.md` (e `plan.md`
-   quando o desenho não é óbvio) e faz commit deles na branch da feature.
-   Pequeno = um job, uma área de arquivos, nenhuma dúvida em aberto: aí não tem spec.
-2. **Trilhas.** Jobs que mexem nos mesmos arquivos ou dependem um do outro
-   ficam na mesma trilha e rodam em ordem; tarefas marcadas `[P]` sem arquivos
-   em comum ganham trilhas próprias e rodam em paralelo. No máximo 4 trilhas.
-3. **Escolha.** `ACC pick --kind <tipo>` para cada job (veja [o placar](#o-placar)); se você declarou [seus modelos](#seus-modelos), só eles são candidatos. Um modelo cujo job falhou no provedor (cota, limite, indisponível) nas últimas 6 horas fica de fora (`CREW_CHIEF_BENCH_HOURS`).
-4. **Uma parada.** Com spec, o chefe de equipe mostra o resumo da spec, as
-   trilhas e os modelos, e espera a sua aprovação. É a única parada; depois
-   dela, ele vai até o fim. Um pedido que já traz spec aprovada (`Spec: <arquivo>`,
-   `Anexo: <arquivo>`) pula a parada: o `ACC spec-import` copia o arquivo byte a
-   byte para a pasta de specs com o SHA-256 em `approved.json`, e o chefe de
-   equipe só deriva o `tasks.md`. Em segundo plano, sem ninguém para aprovar e
-   sem spec, ele escreve a spec com as premissas e segue.
-5. **Despacha e roda.** O chefe de equipe despacha um engenheiro de corrida por
-   trilha. Os engenheiros largam os pilotos nos seus worktrees e esperam em
-   verificações curtas (menos de 2 minutos cada) até todo piloto terminar.
-6. **Revisa e dá nota.** Cada engenheiro lê cada commit, roda a verificação do
-   job e registra notas de piloto e fiscal com `ACC record`. O chefe de equipe
-   confere cada relatório de trilha, roda as verificações da trilha e dá nota
-   ao engenheiro como trabalho de `coordinate`. Um job reprovado vai para Relay.
-7. **Entrega.** As trilhas entram em `acc/<slug>`, os testes do projeto rodam,
-   a branch é enviada e um pull request é aberto. Você faz o merge. Engenheiros
-   e pilotos nunca fazem push, merge nem abrem pull request.
+Forneça um executável local confiável. O ACC acrescenta o combo e o agente aos
+argumentos. Ele deve devolver um array JSON de rotas concretas disponíveis e
+autorizadas, como `[{"model":"provider/strong-a","cost":"included","fallback":false}]`.
+O provedor deve garantir a rota fixa sem substituição. O ACC só aceita rotas
+included, cheap ou paid da lista. A opção `--model` restringe a escolha.
+No início e a cada retomada, o ACC verifica a rota e passa o ID concreto.
+Se a verificação falhar, inclusive por falta de configuração, o launcher mantém
+o pedido e a sessão, registra um aviso por indisponibilidade e grava o horário
+Unix da próxima tentativa em `<id>.retry.json`. Enquanto estiver ativo, tenta de
+novo em 60 segundos e dobra o intervalo até 15 minutos. Em uso interativo, o
+hospedeiro precisa aplicar a mesma política antes de chamar o ACC.
 
 ## Dois modos
 
@@ -148,46 +96,18 @@ O chefe de equipe escolhe no começo de cada execução:
 | Quando | `orca status --json` mostra um Orca rodando | nos outros casos, ou quando você pede |
 | Onde você roda o chefe de equipe | num terminal do Orca no projeto | qualquer terminal, VS Code, qualquer CLI |
 | Trilhas | worktrees do Orca, cada uma filha da worktree do chefe de equipe (`orca worktree create ... --parent-worktree <worktree do chefe de equipe>`) | `git worktree add ../<repo>-acc-<trilha>` |
-| Engenheiros | worker do Orca na worktree da trilha | processo em segundo plano com log e PID |
 | Pilotos | `orca orchestration worker-start` ou `orca terminal create` | `claude -p`, `codex exec` ou `opencode run` em segundo plano |
 | Acompanhamento | painel do Orca, `check --wait`, perguntas dos pilotos | processo vivo, commits novos, arquivos alterados, `../<repo>-acc-logs/*.log` |
 
-No modo segundo plano não há canal de perguntas: um piloto que precisa de uma
-resposta para ou chuta, então a spec tem que se bastar. Um job com 30 minutos
-sem commit, sem arquivo alterado e sem log crescendo é encerrado e conta como
-tentativa reprovada.
+Pilotos em segundo plano precisam de instruções completas. Investigue a inatividade
+pelo estado do processo, commits e logs antes de considerar o encerramento.
 
 ## Acompanhar uma rodada
 
-Como você acompanha o progresso e onde os artefatos ficam depende do modo:
-
-- **Nomes:** todo agente tem um nome padrão, usado como título da aba do Orca
-  e nome do arquivo de log: o engenheiro de corrida
-  `acc-<slug>-<trilha>-engineer[-<n>]`, pilotos e fiscais
-  `acc-<slug>-<trilha>-<job>-<papel>[-<n>]`.
-- **Modo Orca:** o engenheiro de corrida é um worker do Orca na worktree da
-  trilha. O relatório da trilha chega ao chefe de equipe na mensagem
-  `worker_done` (`orca orchestration check --wait`); use o painel do Orca e
-  `worker-read`. Liste os terminais com `orca terminal list --json`. Fiscais
-  abertos com `orca terminal create` gravam em `../<repo>-acc-logs/` como no
-  modo segundo plano, e a pasta é apagada na entrega nos dois modos.
-- **Modo segundo plano:** a pasta `../<repo>-acc-logs/` ao lado do repo guarda
-  os artefatos de cada trilha. Arquivos por agente: `<nome>.md` (brief ou spec
-  do job), `<nome>.log` e `<nome>.log.err` (o opencode escreve o progresso em
-  `.err`; o `claude -p` só imprime no final), `<nome>.pid`, onde `<nome>` é o
-  nome padrão. O relatório da trilha do engenheiro de corrida fica no log
-  dele. Prompts e achados dos fiscais seguem o mesmo padrão. A pasta é apagada
-  na entrega, quando nada mais roda; antes, o `ACC summary` guarda uma linha
-  sobre a rodada (veja "Placar em várias máquinas").
-- **Progresso no git:** `git -C ../<repo>-acc-<trilha> log --oneline acc/<slug>..`.
-- **Notas:** `~/.crew-chief/ledger.jsonl`; leia com `ACC score` (modelos
-  listados não testados viram `not tried yet (N): ...`), um tipo com
-  `--kind`; `ACC models` mostra sua lista com notas e
-  `graded but not listed`.
-- **O relatório final:** o relatório final do chefe de equipe para você dá o
-  link do PR e cada job com risco, ritmo, modelos, tentativas, notas dos
-  fiscais, resultado, notas do piloto e do engenheiro, qualquer pendência e
-  `ACC score --kind <tipos usados>`.
+Procure `acc-<slug>-<trilha>-<tarefa>-<papel>[-<n>]` no Orca ou na pasta
+`../<repo>-acc-logs/` (pedido, log, PID e achados da revisão). O piloto informa
+SHA, comando de teste, resultado e pendência em um worker_done ou no fim do log.
+O chefe relata risco, ritmo, tentativas, notas e PR e depois faz a limpeza.
 
 ## O kit de skills
 
@@ -214,6 +134,7 @@ de qualquer repositório: nada aparece nos seus pull requests, e um modelo
 avaliado num projeto ajuda a escolha no próximo.
 
 ```text
+
 ## code
 
 | model | score | n | pass | minutes | cost | last |
@@ -308,14 +229,12 @@ ACC runs <id>                                   # uma rodada e o fim do log
 ACC compare --since 2026-11-01                  # crew x direct: terminadas, ok, com PR, minutos
 ```
 
-`ACC launch --engineer` inicia o engenheiro da lane em modo direto com o título padrão
-`acc-<slug>-<lane>-engineer`: aba do Orca quando o Orca roda, senão em segundo plano; uma
-rodada lançada inicia cada lane assim e espera com `ACC runs <id>`. Sem `--model` o
-engenheiro usa o `ACC pick --kind coordinate` entre os modelos do `--agent` dele.
+O chefe lançado inicia pilotos com `ACC launch --direct` e acompanha com `ACC runs <id>`.
+Só o engenheiro solicitado explicitamente usa `ACC pick --kind coordinate`.
 
 Um chefe de equipe lançado que encerra o turno com rc 0 antes de o `ACC summary` gravar a
 linha do job (disse "vou esperar" e parou) é retomado na própria sessão com uma mensagem para
-esperar os engenheiros, abrir o pull request e rodar o `ACC summary`: até 3 vezes (`opencode
+esperar os pilotos, abrir o pull request e rodar o `ACC summary`: até 3 vezes (`opencode
 run --session`, `claude --resume`). Se ainda assim nada, a rodada termina com rc 5 e o log diz
 `coordenador encerrou sem entrega 3x`. O Codex não é retomado, só recebe rc 5.
 
