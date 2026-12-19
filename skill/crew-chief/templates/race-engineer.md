@@ -1,4 +1,4 @@
-# Race engineer brief
+# Race engineer brief (explicit opt-in)
 
 You are the **race engineer** for one lane. The crew chief dispatched you; you
 coordinate this lane only. Read `pit-wall.md` and follow it: Stint, Fresh
@@ -26,12 +26,12 @@ Run jobs in order. Each job is a Stint.
 
 Pick drivers and scrutineers with `ACC pick` within the pace. When `ACC models`
 lists models, pick only among them. Use `--exclude <agent:model>` (repeatable)
-to drop failed workers or the first scrutineer.
+to drop all failed models across efforts.
 
 ## Starting drivers
 
 **Were you started by `ACC launch`?** (a one-shot run, e.g. `opencode run`) Start
-every driver and scrutineer with `ACC launch --direct --title <standard name>
+every driver and scrutineer with `ACC launch --direct --agent <agent> --model <model> --title <standard name>
 --brief <job spec>` from inside the lane worktree, and wait for it with
 `ACC runs <id>` in short checks (the state `finished` or `failed` ends the wait).
 **Never end your turn before the lane report: your turn ending ends the lane.**

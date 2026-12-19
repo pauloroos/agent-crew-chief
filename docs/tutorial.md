@@ -87,12 +87,11 @@ Without a remote, the run stops at the merged local branch. Both are fine.
 
 ## 3. Open the crew chief
 
-The **crew chief** is your coordinator CLI. It writes the spec, plans lanes,
-picks models, holds the approval stop, dispatches one **race engineer** per
-lane (an Orca worker in Orca mode, or a background CLI session otherwise),
-checks their reports, grades them, merges and delivers. Engineers run
-**drivers** (workers) and **scrutineers**; the crew chief never runs drivers
-itself except on a small request without a spec.
+Before opening the chief, configure [chief.toml](../README.md#authorize-the-chief)
+and verify that the host pins an authorized strong model without fallback on every
+start and resume. With `ACC launch --crew`, try returning `[]` from the probe in
+a sandbox. Expect one alert and `<id>.retry.json`, with no agent call until a
+verified route returns. The chief dispatches drivers directly.
 
 - **Orca mode:** add `~/scratch/hello-crew` to Orca and open a terminal of the
   project in Orca. `orca status --json` there should show Orca running.
@@ -122,9 +121,9 @@ tests for its change, and python -m pytest must pass. If the repository has
 no remote, stop at the merged local branch.
 ```
 
-You can add a **pace** to any request: append `pace eco` (free models only),
-`pace race` (default) or `pace push` to set the cost ceiling and scrutineering
-scope.
+Default pace is race (included ceiling). Free drivers require explicit permission,
+low risk and an objective test. A ready Plane card with scope and acceptance
+criteria skips the approval below. This example starts with a plain request.
 
 ## 5. The interview, the spec and the one stop
 
@@ -161,7 +160,7 @@ Then the **only stop** of the run. Each job now shows its **risk** and the
 Spec: specs/001-greet-lang-and-shout/ (committed on acc/greet-lang-and-shout)
 Pace: race
 Lanes, in parallel:
-  greet  T001  code  normal  opencode:<model>  free      check: pytest tests/test_greet.py
+  greet  T001  code  normal  opencode:<model>  included  check: pytest tests/test_greet.py
   cli    T002  code  normal  codex:<model>     included  check: pytest tests/test_cli.py
 Approve, and I run both lanes to the end.
 ```
@@ -170,71 +169,27 @@ Reply `approved`. From here the crew chief does not stop until it reports.
 
 ## 6. Watch the lanes
 
-The crew chief dispatches one race engineer per lane. Each engineer starts
-drivers in its lane worktree and coordinates Stint / Relay / Fresh tyres /
-Scrutineering for that lane. Every agent gets the standard name: the engineer
-`acc-<slug>-<lane>-engineer`, drivers and scrutineers
-`acc-<slug>-<lane>-<job>-<role>`, plus `-<n>` on the n-th attempt. It is the
-Orca tab title and the log file name.
+Watch the chief dispatch greet and cli directly in separate worktrees. Up to
+four independent lanes can run together. Changes to the same contract, a shared
+migration or dependent tasks run in sequence even when files differ.
 
-**Orca mode:** each lane worktree is created as a child of the crew chief
-worktree (`orca worktree create ... --parent-worktree <crew chief worktree
-selector>`), so Orca shows it under the run. Each agent has an Orca tab in
-the lane worktree. List them:
-
-```text
-orca terminal list --json
-```
-
-Each engineer's lane report comes back to the crew chief in its `worker_done`
-message, which the crew chief waits for with `orca orchestration check --wait`.
-
-**Background mode:** worktrees and logs sit next to the project, never inside.
-Lane names are the crew chief's choice; these use `greet` and `cli`. Each
-engineer's lane report ends up in its own log, where the crew chief reads it.
-
-```bash
-ls ../hello-crew-acc-logs
-tail -n 20 ../hello-crew-acc-logs/*.log
-git -C ../hello-crew-acc-greet log --oneline -3
-git -C ../hello-crew-acc-cli status --porcelain
-```
-
-```powershell
-Get-ChildItem ..\hello-crew-acc-logs
-Get-Content ..\hello-crew-acc-logs\*.log -Tail 20
-git -C ..\hello-crew-acc-greet log --oneline -3
-git -C ..\hello-crew-acc-cli status --porcelain
-```
-
-`ls` shows, per agent: the brief or job spec (`<name>.md`), `.log`, `.log.err`
-and `.pid`, where `<name>` is the standard name above. For high-risk jobs,
-and for every job except low risk at pace `push`, you will also see
-scrutineer prompts and findings. `claude -p` writes its log only at the end, so an empty log is normal
-while it works; new commits and changed files are the progress signal.
+Use `orca terminal list --json` or inspect `../<repo>-acc-logs/` for
+`acc-<slug>-<lane>-<job>-driver`. Launched runs also expose `ACC runs <id>`.
+Expect one final report per driver with SHA, test command, result and remaining issue.
 
 ## 7. Review and scores
 
-When a driver finishes, the race engineer reads its commits, runs the check
+When a driver finishes, the chief reads its commits, runs the check
 itself and records a grade. You will see lines like:
 
 ```text
 recorded opencode:<model> code pass 88
 ```
 
-The crew chief then reads each lane report, runs the lane's checks itself,
-reads the scrutineer findings of high-risk jobs, and grades the engineer as
-`coordinate`:
-
-```text
-recorded opencode:<model> coordinate pass 90
-```
-
 Look at the scoreboard and the next pick:
 
 ```text
 ACC score --kind code
-ACC score --kind coordinate
 ACC pick --kind code
 ```
 
@@ -267,7 +222,7 @@ scrutineers' verdicts and error counts, never log text. Then it removes the
 lane worktrees, their branches and `../hello-crew-acc-logs/`.
 
 The final report lists each job with its risk, pace, model, attempts,
-scrutineer scores, outcome, worker and engineer scores, and anything open.
+scrutineer scores, outcome, driver scores and anything open.
 
 ## 9. Did it work?
 
@@ -323,8 +278,7 @@ If the repository has no remote, stop at the merged local branch.
 ```
 
 One job, one file area, no open question: no interview, no spec files and no
-approval stop. The crew chief tells you the plan in a few lines and may
-engineer its one lane itself. Set `SLUG2` to the new branch name, then:
+approval stop. The chief dispatches one driver. Set `SLUG2` to the new branch name, then:
 
 | Command | Expected output |
 | --- | --- |
@@ -334,67 +288,19 @@ engineer its one lane itself. Set `SLUG2` to the new branch name, then:
 
 To force this path on a bigger request, say "run directly" (or "sem spec").
 
-## 11. A risky job: scrutineers and a pit stop
+## 11. A risky job
 
-High-risk jobs add independent review before they are accepted. This example
-uses generic model names; yours will differ.
+For a migration of stored greetings, ask for a test proving that existing data
+survives. Only high risk (authentication, money, data or concurrency) gets a
+strong driver and one independent reviewer from another family. If the reviewer
+finds a lost greeting, the chief reproduces it and requests one pit stop on top
+of the work. Recheck the test and the changed risky path.
 
-Request:
-
-```text
-ACC, make greet() reject bad names: empty, longer than 64 characters or with
-control characters; risk high.
-```
-
-What happens:
-
-1. The race engineer runs one driver. It passes: 14 tests, score 90.
-2. Two scrutineers from other model families review the diff read-only. Both
-   write findings in the format defined by `templates/scrutineer.md`:
-
-   ```text
-   severity | file:line | failing scenario
-   ```
-
-   Severity is `serious`, `medium` or `minor`. The last line of each file is
-   `VERDICT: pass` or `VERDICT: fail`. Both write `VERDICT: pass`.
-3. The race engineer does its own pass over the risky path and finds a gap the
-   scrutineers missed: `greet("\u202eabc")` (a Unicode bidi override that can
-   spoof terminal output) is accepted.
-4. The race engineer sends the confirmed finding back to the **same driver
-   model** in a fresh session — a **pit stop**. It fixes on top of its work
-   (no reset) and adds 13 new test cases rejecting Unicode format characters. New result: 27
-   tests, score 92.
-5. The race engineer scores both scrutineers down for the miss
-   (`ACC record --kind review`). The crew chief reads the findings when it
-   checks the lane report.
-
-Files left in `../hello-crew-acc-logs/` for this job (background mode):
-
-```text
-<name>.md                      # job spec
-<name>.log                     # driver stdout
-<name>.log.err                 # driver stderr
-<name>.pid                     # driver PID
-<name>-prompt.md               # scrutineer prompt (one per scrutineer)
-<name>.md                      # scrutineer findings (one per scrutineer)
-```
-
-where `<name>` is the standard name `acc-<slug>-<lane>-<job>-<role>[-<n>]`;
-each scrutineer's own `<name>` already ends in `-scrutineer-1`, `-scrutineer-2`,
-so no extra role suffix is added.
-
-Three related rules from the Pit Wall method:
-
-- **Fresh tyres**: before every new attempt of a job, the lane worktree is
-  reset to the commit it had before the job started, so the next driver never
-  inherits a failed attempt's edits or untracked files.
-- **Pit stop cap**: a job gets at most 2 pit stops; each is graded on its own
-  with "(pit stop <n>)" in the job title. After the cap the job either passes
-  or goes to Relay.
-- **Relay**: when a stint fails, attempt 2 uses another model on fresh tyres;
-  attempt 3 moves one cost tier up, still on fresh tyres; after three failed
-  attempts the engineer fixes the job itself or stops the lane.
+Allow one correction per attempt and one Relay per job. Try
+`ACC pick --kind code --max-cost included --exclude opencode:provider/model-a --json`
+with each failed model excluded. An empty list returns exit 1. Keep the ceiling.
+Before reset or cleanup verify the previous dispatch ended, the base is correct
+and the worktree is exclusive. Preserve the tree when unsure.
 
 ## 12. Two machines (optional)
 

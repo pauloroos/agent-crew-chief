@@ -42,22 +42,19 @@ SESSION = {
 RESUMES = 3
 NO_DELIVERY_RC = 5
 RESUME_PROMPT = (
-    "You ended your turn before the delivery, and that ends the run. Go on: wait for the lane engineers with "
+    "You ended your turn before the delivery, and that ends the run. Go on: wait for the drivers with "
     "`ACC runs <id>`, review their work, open the pull request and run `ACC summary`. If it cannot be delivered, "
     "run `ACC summary --rc 1` and say why."
 )
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 TIMEOUT = re.compile(r"\d+[smhd]?")
 
-# A launched crew chief is a one-shot command (`opencode run`, `claude -p`): ending its turn ends the run, and lanes
-# left in Orca never get merged (lab, 17/11). The crew chief starts each lane engineer with `ACC launch --engineer`
-# and waits on it with `ACC runs <id>`; no end of turn before the pull request and ACC summary.
 CREW_PROMPT = (
     "ACC. You run as a one-shot command: ending your turn ends the run. "
-    "For each lane, start its engineer with "
-    "`ACC launch --engineer --slug <slug> --lane <lane> --brief <race-engineer brief> "
-    "[--job-dir <dir>] [--id <id>]` from inside the lane worktree (without --model it takes "
-    "`ACC pick --kind coordinate`), then wait on it "
+    "Dispatch drivers directly in up to four independent lanes. Serialize dependencies, "
+    "shared contracts and migrations. A ready Plane card with scope and acceptance criteria is approved. "
+    "From each lane worktree use "
+    "`ACC launch --direct --agent <agent> --model <model> --title <name> --brief <driver brief>`, then wait "
     "with `ACC runs <id>` in short checks until the state is finished or failed. "
     "Do not end your turn before the pull request is open and ACC summary is written. "
     "Nobody watches to approve: follow the spec rules for a launcher run. "
@@ -154,6 +151,12 @@ WAIT_CHILDREN = " ".join(shlex.quote(x) for x in (Path(sys.executable).as_posix(
                                                      "wait-children"))
 
 
+def _command(agent, model, flags, crew):
+    args = AGENTS[agent]("ACC_PIN" if crew else model)
+    return " ".join('"$pin"' if crew and arg == "ACC_PIN" else shlex.quote(arg)
+                    for arg in [*args, *flags])
+
+
 def _resume_lines(run_id: str, agent: str, model: str | None, timeout: str, log: str,
                   jobs_dir: str = "") -> list[str]:
     """After the first run: resume a crew chief that ended rc 0 with no summary of its id, at most RESUMES times;
@@ -164,7 +167,7 @@ def _resume_lines(run_id: str, agent: str, model: str | None, timeout: str, log:
     flags = SESSION.get(agent)
     lines = ["rc=${PIPESTATUS[0]}"]
     if flags:
-        resume = " ".join(map(shlex.quote, [*AGENTS[agent](model), *flags(run_id)[1]]))
+        resume = _command(agent, model, flags(run_id)[1], True)
         lines += [
             f"for n in $(seq 1 {RESUMES}); do",
             f'  [ "$rc" = 0 ] && ! {delivered} || break',
@@ -174,6 +177,7 @@ def _resume_lines(run_id: str, agent: str, model: str | None, timeout: str, log:
             ' [ "${PIPESTATUS[0]}" = 1 ] && desistiu=1; }',
             f'  echo "ACC: coordenador encerrou sem entrega; retomada $n de {RESUMES}" | tee -a {log}',
             # shortcut: each resume gets the whole --timeout again; a deadline if runs ever go past it
+            "  verify_chief",
             f"  timeout {timeout} {resume} {shlex.quote(RESUME_PROMPT)} < /dev/null 2>&1 | tee -a {log}",
             "  rc=${PIPESTATUS[0]}",
             "done",
@@ -192,9 +196,20 @@ def _script(job: Path, cwd: Path, run_id: str, agent: str, model: str | None, ti
     env.update({k: os.environ[k] for k in PASS_ENV if os.environ.get(k)})
     crew = mode == "crew"
     first = SESSION[agent](run_id)[0] if crew and agent in SESSION else []
-    cmd = " ".join(map(shlex.quote, [*AGENTS[agent](model), *first]))
+    cmd = _command(agent, model, first, crew)
     j = lambda ext: q(job.parent / f"{run_id}.{ext}")  # noqa: E731
     usr_bin = _git_usr_bin()
+    guard = []
+    if crew:
+        check = " ".join(map(q, [Path(sys.executable), "-I", Path(__file__).with_name("chief.py"),
+                                 job.parent / f"{run_id}.retry.json", agent, model or ""]))
+        guard = [
+            "verify_chief() {",
+            f'  pin=$({check} 2>> {j("log")}) && [ -n "$pin" ] || {{ echo 1 > {j("rc")}; exit 1; }}',
+            f'  export CREW_CHIEF_COORDINATOR="{agent}:$pin"',
+            "}",
+            "verify_chief",
+        ]
     return "\n".join([
         "#!/bin/bash",
         f"# ACC launch {run_id}: written by agent-crew-chief",
@@ -204,8 +219,9 @@ def _script(job: Path, cwd: Path, run_id: str, agent: str, model: str | None, ti
         f"cd {q(cwd)} || {{ echo 1 > {j('rc')}; exit 1; }}",
         *(f"export {k}={shlex.quote(v)}" for k, v in env.items()),
         f"echo $$ > {j('pid')}",
+        *guard,
         # the request is read from its file, never pasted into the command line
-        f'timeout {timeout} {cmd} "$(cat {j("prompt.md")})" < /dev/null 2>&1 | tee {j("log")}',
+        f'timeout {timeout} {cmd} "$(cat {j("prompt.md")})" < /dev/null 2>&1 | tee -a {j("log")}',
         *(_resume_lines(run_id, agent, model, timeout, j("log"), q(job.parent)) if crew else ["rc=${PIPESTATUS[0]}"]),
         f"echo $rc > {j('rc')}",
         "",

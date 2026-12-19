@@ -418,8 +418,8 @@ def test_max_cost_from_env(ledger_home: Path, tmp_path: Path, monkeypatch, capsy
     monkeypatch.setenv("CREW_CHIEF_MAX_COST", "included")
     assert main(["pick", "--kind", "code"]) == 0
     assert capsys.readouterr().out.startswith("pick code: opencode:provider/model-a (not tried yet, included)")
-    assert main(["pick", "--kind", "code", "--max-cost", "paid"]) == 0  # the flag wins
-    assert capsys.readouterr().out.startswith("pick code: opencode:provider/model-b")
+    assert main(["pick", "--kind", "code", "--max-cost", "paid"]) == 0  # cannot raise the ceiling
+    assert capsys.readouterr().out.startswith("pick code: opencode:provider/model-a")
     monkeypatch.setenv("CREW_CHIEF_MAX_COST", "caro")
     assert main(["pick", "--kind", "code"]) == 2
 
@@ -452,3 +452,28 @@ def test_launch_model_with_agent_prefix_becomes_the_declared_name(ledger_home: P
     assert cli._resolve_model("opencode", "opencode/beam-free") == "opencode/beam-free"  # OpenCode's own provider
     assert cli._resolve_model("opencode", "opencode/nada/x") == "opencode/nada/x"  # no declared match: as written
     assert cli._resolve_model("opencode", None) is None
+
+
+@pytest.mark.parametrize("project", ["inherit=false", FREE_A + "enabled=false"])
+def test_empty_policy_blocks_history(ledger_home, tmp_path, monkeypatch, capsys, project):
+    _write_global(ledger_home, FREE_A)
+    _write_project(_repo(tmp_path, monkeypatch), project)
+    _grade("provider/model-a", 100, n=2)
+    assert main(["pick", "--kind", "code", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "pick": None, "rows": [], "error": "no eligible model for code"}
+
+
+def test_relay_does_not_raise_cap_or_reuse_failure(ledger_home, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CREW_CHIEF_MAX_COST", "included")
+    _write_global(ledger_home, FREE_A + PAID_B)
+    assert main(["pick", "--kind", "code", "--max-cost", "paid", "--exclude",
+                 "opencode:provider/model-a", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["pick"] is None
+
+
+def test_no_files_models_json(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["models", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"files": [], "models": []}

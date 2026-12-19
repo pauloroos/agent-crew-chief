@@ -144,3 +144,17 @@ def test_skill_regra_spec_aprovada():
                    "`git add specs/<NNN>-<slug>`", "use another slug and report it",
                    "never with an imported spec or nobody to approve"):
         assert phrase in skill, phrase
+
+
+def test_direct_driver_contract_and_safe_relay():
+    skill = _read(SKILL_MD)
+    wall = " ".join(_read(SKILL_MD.parent / "pit-wall.md").split())
+    assert "Dispatch drivers directly by default" in skill
+    assert "ready Plane card with scope and acceptance criteria" in skill
+    assert "shared migrations and dependencies" in skill
+    brief = _read(SKILL_MD.parent / "templates/driver.md")
+    assert "worker_done" in brief and "base SHA" in brief
+    reset = wall.index("reset --hard")
+    for condition in ("dispatch is terminal", "belongs exclusively", "branch and base"):
+        assert wall.index(condition) < reset
+    assert "one Relay per job" in wall and "one pit stop per attempt" in wall

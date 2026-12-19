@@ -93,7 +93,7 @@ def _parser() -> argparse.ArgumentParser:
     started.add_argument("--brief", required=True, type=Path, help="the request file")
     mode = started.add_mutually_exclusive_group()
     mode.add_argument("--crew", dest="mode", action="store_const", const="crew",
-                      help="the agent runs the ACC method (default)")
+                      help="direct chief coordination (default, requires chief.toml)")
     mode.add_argument("--direct", dest="mode", action="store_const", const="direct",
                       help="the agent gets the request as is, no ACC")
     mode.add_argument("--engineer", dest="mode", action="store_const", const="engineer",
@@ -163,13 +163,13 @@ def _is_excluded(entry: dict, excludes: list[str]) -> bool:
 
 
 def _max_cost(given: str | None) -> str | None:
-    """``--max-cost``, else ``$CREW_CHIEF_MAX_COST`` (the launcher's ceiling reaches every engineer and driver it
+    """The tighter of ``--max-cost`` and ``$CREW_CHIEF_MAX_COST`` (the launcher's ceiling reaches every engineer and driver it
     starts, launch.PASS_ENV); ValueError when that is not a cost."""
     env_cost = os.environ.get("CREW_CHIEF_MAX_COST", "").strip()
-    if given is None and env_cost:
+    if env_cost:
         if env_cost not in ledger.COSTS:
             raise ValueError(f"CREW_CHIEF_MAX_COST must be one of {', '.join(ledger.COSTS)}: {env_cost!r}")
-        return env_cost
+        return min(given or env_cost, env_cost, key=ledger.COSTS.index)
     return given
 
 
@@ -218,11 +218,11 @@ def _benched(job_dir: Path | None = None, now: datetime | None = None) -> set[st
     return out
 
 
-def _pick_rows(kind: str, declared: list[dict], exclude: list[str], bench: bool = True) -> list[dict]:
+def _pick_rows(kind: str, declared: list[dict] | None, exclude: list[str], bench: bool = True) -> list[dict]:
     """The pick's candidates, best first: the declared models (graded or not), else the scoreboard. With ``bench``,
     models that just failed on their provider are left out (callers retry with bench=False: never an empty pick)."""
     rows = score.table(ledger.read(), kind)
-    if declared:
+    if declared is not None:
         candidates = []
         for m in declared:
             if m.get("kinds") is not None and kind not in m["kinds"]:
@@ -239,7 +239,7 @@ def _pick_rows(kind: str, declared: list[dict], exclude: list[str], bench: bool 
     return [r for r in rows if f"{r.get('agent')}:{ledger.clean_model(r.get('agent'), r.get('model'))}" not in benched]
 
 
-def _suggest(kind: str, declared: list[dict], exclude: list[str], max_cost, keep=lambda r: True):
+def _suggest(kind: str, declared: list[dict] | None, exclude: list[str], max_cost, keep=lambda r: True):
     """(best, rows): the pick without the benched models, else with them (the bench never empties a pick, even after
     the caller's own filters: cost ceiling, agent)."""
     for bench in (True, False):
@@ -254,8 +254,8 @@ def _engineer_model(agent: str) -> str | None:
     """``ACC pick --kind coordinate`` among the models of ``agent``: an engineer started without ``--model`` ran
     on the agent's default, which the Orca's OpenCode does not have (audit 20/11: 4 of 18 failed)."""
     try:
-        declared, _ = models.load()
-        best, _ = _suggest("coordinate", declared, [], _max_cost(None), lambda r: r.get("agent") == agent)
+        declared, files = models.load()
+        best, _ = _suggest("coordinate", declared if files else None, [], _max_cost(None), lambda r: r.get("agent") == agent)
     except (models.ModelsError, ValueError):
         return None
     return best["model"] if best else None
@@ -445,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "models":
-        if not files:
+        if not files and not args.json:
             print("No models.toml found: ACC pick uses the scoreboard only.")
             project = models.project_path()
             print(f"looked for: {models.global_path()}"
@@ -498,10 +498,13 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 2
-        best, rows = _suggest(args.kind, declared, args.exclude, args.max_cost)
+        best, rows = _suggest(args.kind, declared if files else None, args.exclude, args.max_cost)
         if args.json:
+            if best is None:
+                print(json.dumps({"pick": None, "rows": [], "error": f"no eligible model for {args.kind}"}))
+                return 1
             print(json.dumps({"pick": best, "rows": rows[:5]}, indent=2))
-        elif best is None and declared:
+        elif best is None and files:
             within = f" within {args.max_cost}" if args.max_cost else ""
             print(f"no model in your models.toml takes {args.kind} work{within}: "
                   "add one or widen --max-cost")

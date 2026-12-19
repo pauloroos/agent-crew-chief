@@ -4,9 +4,9 @@
 
 # agent-crew-chief
 
-**Parallel coding agents, a spec first, and a score for every model.**
+**One chief, independent drivers and a score for every job.**
 
-You give your agent a request. It writes a short spec when the request is not small, splits the work into lanes (one branch each), runs the lanes at the same time, with [Orca](https://github.com/stablyai/orca) or with plain git worktrees, reviews and scores every job, and delivers one pull request. The scores tell it which model to pick next time.
+Give your agent a request or a ready Plane card. It dispatches drivers directly in isolated worktrees with [Orca](https://github.com/stablyai/orca) or plain Git, checks each job and delivers one pull request.
 
 [![CI](https://github.com/pauloroos/agent-crew-chief/actions/workflows/ci.yml/badge.svg)](https://github.com/pauloroos/agent-crew-chief/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/pauloroos/agent-crew-chief?color=f59e0b)](https://github.com/pauloroos/agent-crew-chief/releases/latest)
@@ -35,105 +35,54 @@ that ships with ACC.
 
 ## The Pit Wall method
 
-ACC runs every job as a **Stint**: one driver in its lane worktree, checked by
-a race engineer and then by the crew chief. Risky changes get independent eyes
-before they are accepted, and retries start clean.
+The crew chief dispatches drivers directly. A race engineer is optional with
+`ACC launch --engineer`. One card gets one integration branch and one pull request.
 
-### The team
+1. A ready Plane card with scope and acceptance criteria approves that scope.
+   An approved spec goes through `ACC spec-import` unchanged with its SHA-256 in
+   `approved.json`. Otherwise a substantial request gets a spec and one approval
+   stop. Unattended runs record assumptions and proceed.
+2. Plan up to four independent lanes. Serialize shared files, changing contracts,
+   shared migrations and dependencies, even across cards.
+3. Pick with `ACC pick --kind code --json --max-cost included`. The pace sets the
+   default ceiling (eco free, race and push included). Free drivers require an
+   authorized low-risk job with an objective test. Paid work needs authorization.
+   Exclude unsuitable models. The lower of the flag and `CREW_CHIEF_MAX_COST` wins.
+   Only absent model files allow history alone. An empty list or no eligible
+   candidate returns exit 1 and a JSON error with a null pick. Do not dispatch.
+4. Each **Stint** runs in a lane worktree with `templates/driver.md`. The chief
+   checks the diff, reruns the test and logs a grade with `ACC record`.
+   Allow one pit stop per attempt on the existing work and one **Relay** per job
+   at the same ceiling. Repeat `--exclude agent:model` for every failed model.
+   Fresh tyres requires a stopped dispatch, verified base and exclusive worktree
+   before reset or cleanup. Preserve uncertain work.
+5. **Scrutineering** applies only to high risk (auth, money, data, concurrency).
+   Use a strong driver and one strong read-only reviewer from another family.
+   If unavailable, keep review pending. Verify findings and grade as `review`.
+6. Integrate lanes, run the full tests and `ACC smoke`, push the feature branch
+   per repository rules and open the PR for the owner.
 
-- **Crew chief** — the agent you chat with. Specs, plans, picks models, holds
-  the approval stop, dispatches a race engineer per lane, checks lane reports,
-  grades engineers, merges and delivers.
-- **Race engineer** (engenheiro de corrida) — one per lane. Coordinates that
-  lane only: starts drivers, runs Stint / Relay / Fresh tyres / Scrutineering,
-  records grades, sends a lane report. Brief: `templates/race-engineer.md`.
-- **Driver** (piloto) — the agent that does one job in the lane worktree.
-- **Scrutineer** (fiscal) — read-only reviewer of high-risk jobs (per pace).
-  Scored as `review` work.
+### Authorize the chief
 
-- **Fresh tyres** (Pneus novos): before every new attempt, the lane worktree is
-  reset to the commit it had before the job (`git reset --hard <start>` +
-  `git clean -fd`). The next driver never inherits a failed attempt's edits.
-- **Relay**: a failed stint hands the job over. Attempt 2 uses another model
-  (`ACC pick --kind <k> --exclude <failed>`), same tier allowed; attempt 3
-  moves one cost tier up. After three failures, the race engineer fixes it or
-  stops the lane.
-- **Scrutineering** (Vistoria): high-risk jobs (auth, money, data loss,
-  concurrency) get two parallel read-only scrutineers. Neither may share the
-  driver's model family (a rule, not a preference). Confirmed findings go
-  back to the same driver model in a fresh session (**pit stop**); each pit
-  stop is its own grade ("(pit stop n)" in the job title). At most 2 pit
-  stops, then pass or Relay. The race engineer does its own pass over the
-  risky path: a pass with no findings is not proof. Scrutineers who miss a
-  real problem are scored down; each scrutineer is scored as `review` work.
-- **Risk** (`low`/`normal`/`high`) is set per job in the plan. Only `high`
-  adds Scrutineering by default.
-- **Pace** is set per request: `eco` (free only), `race` (default, cheapest
-  good), `push` (may start at included, scrutineering on every non-low job).
-  Paid models are used only when you say so. Example: "ACC, do X, pace push".
+Before `ACC launch --crew` (default), put approved strong IDs in priority order in
+`~/.crew-chief/chief.toml` (or `$CREW_CHIEF_HOME/chief.toml`). Example placeholders:
 
-| Pace | Drivers | Scrutineering | Scrutineers | Implied `--max-cost` |
-| --- | --- | --- | --- | --- |
-| `eco` | free only | high risk | free only | `free` |
-| `race` | cheapest good (`ACC pick`) | high risk | free + included | `included` |
-| `push` | may start at included | every job except low risk | free + included | `included` |
-
-See `skill/crew-chief/pit-wall.md` for the full rules.
-
-## How it works
-
-```text
-request
-  │
-  ├─ small? ──────────────────────────────┐
-  ▼                                       │
-spec: questions (≤5) → spec.md, tasks.md  │
-  │   commit on acc/<slug>                │
-  ▼                                       ▼
-lanes: one branch each, acc/<slug>-<lane>
-  │
-  ▼
-pick a model per job (ACC pick) ── your approval (only with a spec)
-  │
-  ▼
-crew chief dispatches a race engineer per lane
-  │
-  ▼
-engineers run drivers in parallel ── watch: Orca, or logs + git
-  │
-  ▼
-engineer reviews, records grades; crew chief checks lane reports
-  │   fail → relay with another model
-  ▼
-merge lanes into acc/<slug> → tests → push → pull request (you merge)
+```toml
+combo = "chefe-rdl"
+models = ["provider/strong-a", "provider/strong-b"]
+probe = ["/opt/team/check-route"]
 ```
 
-1. **Spec first.** For a request that is not small, the crew chief asks the
-   questions whose answer changes what gets built (at most 5, in one message),
-   then writes `specs/<NNN>-<slug>/spec.md` and `tasks.md` (and `plan.md` when
-   the design is not obvious) and commits them on the feature branch. Small =
-   one job, one file area, no open question: that skips the spec.
-2. **Lanes.** Jobs that touch the same files or depend on each other share a
-   lane and run in order; tasks marked `[P]` with no shared files get their own
-   lanes and run in parallel. At most 4 lanes.
-3. **Pick.** `ACC pick --kind <kind>` per job (see [the scoreboard](#the-scoreboard)); if you declared [your models](#your-models), only those are candidates. A model whose run failed on its provider (quota, rate limit, unavailable) in the last 6 hours sits out (`CREW_CHIEF_BENCH_HOURS`).
-4. **One stop.** With a spec, the crew chief shows the spec summary, the
-   lanes and the models, and waits for your approval. That is the only stop;
-   after it, it runs to the end. A request that brings an approved spec
-   (`Spec: <file>`, `Anexo: <file>`) skips it: `ACC spec-import` copies the file
-   byte for byte into the specs folder with its SHA-256 in `approved.json`, and
-   the crew chief derives only `tasks.md`. Unattended with nobody to approve and
-   no spec, it writes the spec with its assumptions and goes on.
-5. **Dispatch and run.** The crew chief dispatches a race engineer per lane.
-   Engineers start drivers in their worktrees and wait in short checks (under
-   2 minutes each) until every driver is done.
-6. **Review and score.** Each engineer reads every commit, runs the job's
-   check and records driver and scrutineer grades with `ACC record`. The crew
-   chief checks each lane report, runs the lane's checks and grades the
-   engineer as `coordinate` work. A failed job goes to Relay.
-7. **Deliver.** Lanes are merged into `acc/<slug>`, the project's tests run,
-   the branch is pushed and one pull request is opened. You merge it. Engineers
-   and drivers never push, merge or open pull requests.
+Supply a trusted local executable. ACC appends the combo and agent to its arguments.
+It must return a JSON array of currently available, authorized concrete routes, e.g.
+`[{"model":"provider/strong-a","cost":"included","fallback":false}]`.
+The provider must guarantee pinned routing without substitution. ACC accepts only
+included, cheap or paid routes in the list. An explicit `--model` narrows it.
+At startup and each resume ACC verifies the route and passes the concrete ID.
+If verification fails, including missing configuration, the launcher keeps the
+brief and session, logs one alert per outage and writes the next Unix retry time
+to `<id>.retry.json`. It retries while running after 60 seconds, doubling up to
+15 minutes. Interactive hosts must enforce the same policy before invoking ACC.
 
 ## Two modes
 
@@ -144,43 +93,18 @@ The crew chief chooses at the start of every run:
 | When | `orca status --json` shows a running Orca | otherwise, or when you ask for it |
 | Where you run the crew chief | an Orca terminal of the project | any terminal, VS Code, any CLI |
 | Lanes | Orca worktrees, each a child of the crew chief worktree (`orca worktree create ... --parent-worktree <crew chief worktree selector>`) | `git worktree add ../<repo>-acc-<lane>` |
-| Engineers | Orca worker in the lane worktree | background process with log and PID |
 | Drivers | `orca orchestration worker-start` or `orca terminal create` | `claude -p`, `codex exec` or `opencode run` in the background |
 | Watching | Orca panel, `check --wait`, driver questions | process alive, new commits, changed files, `../<repo>-acc-logs/*.log` |
 
-Background mode has no question channel: a driver that needs an answer stops or
-guesses, so specs must be self-contained. A job with 30 minutes of no commit,
-no file change and no log growth is killed and counts as a failed attempt.
+Background drivers need self-contained briefs. Investigate inactivity using
+process status, commits and logs before considering a stop.
 
 ## Following a run
 
-How you watch progress and where the artifacts land depends on the mode:
-
-- **Names:** every agent has a standard name, used as its Orca tab title and
-  its log file name: the race engineer `acc-<slug>-<lane>-engineer[-<n>]`,
-  drivers and scrutineers `acc-<slug>-<lane>-<job>-<role>[-<n>]`.
-- **Orca mode:** the race engineer is an Orca worker in the lane worktree. Its
-  lane report reaches the crew chief in the `worker_done` message
-  (`orca orchestration check --wait`); use the Orca panel and `worker-read`.
-  List terminals with `orca terminal list --json`. Scrutineers started with
-  `orca terminal create` write to `../<repo>-acc-logs/` as in background mode,
-  and the folder is deleted at delivery in both modes.
-- **Background mode:** the folder `../<repo>-acc-logs/` next to the repo holds
-  the artifacts for each lane. Files per agent: `<name>.md` (brief or job
-  spec), `<name>.log` and `<name>.log.err` (opencode writes its progress to
-  `.err`; `claude -p` prints only at the end), `<name>.pid`, where `<name>`
-  is the standard name. The race engineer's lane report ends up in its own
-  log. Scrutineer prompts and findings follow the same pattern. The folder is
-  deleted at delivery, once nothing runs; first `ACC summary` keeps one line
-  about the run (see "Scores on several machines").
-- **Progress in git:** `git -C ../<repo>-acc-<lane> log --oneline acc/<slug>..`.
-- **Grades:** `~/.crew-chief/ledger.jsonl`; read them with `ACC score`
-  (untried listed models collapse into `not tried yet (N): ...`), one kind
-  with `--kind`; `ACC models` shows your list with scores and
-  `graded but not listed`.
-- **The final report:** the crew chief's final report to you gives the PR link
-  and each job with risk, pace, models, attempts, scrutineer scores, outcome,
-  driver and engineer scores, anything open, and `ACC score --kind <kinds used>`.
+Look for `acc-<slug>-<lane>-<job>-<role>[-<n>]` in Orca or under
+`../<repo>-acc-logs/` (brief, log, PID and review findings). The driver reports
+SHA, test command, result and outstanding issue in one worker_done or final log.
+The chief reports risk, pace, attempts, grades and the PR, then cleans up.
 
 ## The skills kit
 
@@ -207,6 +131,7 @@ every repository: nothing shows up in your pull requests, and a model graded in
 one project helps the pick in the next.
 
 ```text
+
 ## code
 
 | model | score | n | pass | minutes | cost | last |
@@ -298,14 +223,12 @@ ACC runs <id>                                   # one run and its log tail
 ACC compare --since 2026-11-01                  # crew vs direct: finished, ok, with a PR, minutes
 ```
 
-`ACC launch --engineer` starts a lane engineer in direct mode with the standard title
-`acc-<slug>-<lane>-engineer`: an Orca tab when Orca runs, background otherwise; a launched
-crew chief starts each lane this way and waits with `ACC runs <id>`. Without `--model` the
-engineer takes `ACC pick --kind coordinate` among the models of its `--agent`.
+A launched chief starts drivers with `ACC launch --direct` and monitors `ACC runs <id>`.
+Only an explicitly requested engineer uses `ACC pick --kind coordinate`.
 
 A launched crew chief that ends its turn with rc 0 before `ACC summary` wrote its job line
 (it said "I will wait" and stopped) is resumed in its own session with a message to wait for
-the engineers, open the pull request and run `ACC summary`: up to 3 times (`opencode run
+the drivers, open the pull request and run `ACC summary`: up to 3 times (`opencode run
 --session`, `claude --resume`). Still nothing: the run ends with rc 5 and the log says
 `coordenador encerrou sem entrega 3x`. Codex is not resumed, only gets rc 5.
 
@@ -385,7 +308,7 @@ ACC sync [--init <url>]         # sync ledger.jsonl through a private git repo
 ACC launch --brief <file> [--crew|--direct] [--agent opencode|claude|codex] [--model <m>]  # start a whole run
 ACC runs [<id>]                 # launched runs, or one run with its log tail
 ACC compare [--since YYYY-MM-DD]  # crew vs direct runs
-ACC wait-children <id> [--max 4h]  # wait while a run's engineers work (the run script calls it before a resume)
+ACC wait-children <id> [--max 4h]  # wait while a run's drivers work (the run script calls it before a resume)
 ACC smoke [--repo .] [--no-preview]  # start the app, call routes, shoot screens next to the prototypes
 ```
 

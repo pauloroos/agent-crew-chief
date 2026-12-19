@@ -90,13 +90,11 @@ servem.
 
 ## 3. Abra o chefe de equipe
 
-O **chefe de equipe** é o seu CLI coordenador. Ele escreve a spec, planeja as
-trilhas, escolhe os modelos, faz a parada de aprovação, despacha um
-**engenheiro de corrida** por trilha (um worker do Orca no modo Orca, ou uma
-sessão CLI em segundo plano caso contrário), confere os relatórios deles, dá
-nota, faz o merge e entrega. Engenheiros rodam **pilotos** (workers) e
-**fiscais**; o chefe de equipe nunca roda pilotos ele mesmo, exceto num pedido
-pequeno sem spec.
+Antes de abrir o chefe, configure [chief.toml](../README.pt-BR.md#autorize-o-chefe)
+e confira se o hospedeiro fixa um modelo forte autorizado sem fallback no início
+e em toda retomada. Com `ACC launch --crew`, simule o retorno `[]` do verificador
+em ambiente de teste. Espere um aviso e `<id>.retry.json`, sem chamada ao agente
+até voltar uma rota verificada. O chefe despacha pilotos diretamente.
 
 - **Modo Orca:** adicione `~/scratch/hello-crew` ao Orca e abra um terminal do
   projeto no Orca. Ali, `orca status --json` deve mostrar o Orca rodando.
@@ -126,9 +124,9 @@ trilha adiciona testes para a sua mudança, e python -m pytest tem que passar.
 Se o repositório não tiver remoto, pare na branch local com o merge feito.
 ```
 
-Você pode adicionar um **ritmo** a qualquer pedido: acrescente `ritmo eco` (só
-modelos grátis), `ritmo race` (padrão) ou `ritmo push` para definir o teto de
-custo e o escopo da vistoria.
+O ritmo padrão é race (teto included). Pilotos gratuitos exigem permissão,
+baixo risco e teste objetivo. Um card pronto no Plane com escopo e critérios de
+aceite pula a aprovação abaixo. Este exemplo começa com um pedido comum.
 
 ## 5. A entrevista, a spec e a única parada
 
@@ -165,7 +163,7 @@ o **ritmo** junto com as trilhas e os modelos. **Exemplo:**
 Spec: specs/001-greet-lang-and-shout/ (commit em acc/greet-lang-and-shout)
 Ritmo: race
 Trilhas, em paralelo:
-  greet  T001  code  normal  opencode:<modelo>  free      verificação: pytest tests/test_greet.py
+  greet  T001  code  normal  opencode:<modelo>  included  verificação: pytest tests/test_greet.py
   cli    T002  code  normal  codex:<modelo>     included  verificação: pytest tests/test_cli.py
 Aprova, e eu rodo as duas trilhas até o fim.
 ```
@@ -174,74 +172,27 @@ Responda `aprovado`. Daqui em diante o chefe de equipe não para até o relatór
 
 ## 6. Acompanhe as trilhas
 
-O chefe de equipe despacha um engenheiro de corrida por trilha. Cada engenheiro
-inicia pilotos no worktree da trilha e coordena Stint / Relay / Pneus novos /
-Vistoria naquela trilha. Todo agente recebe o nome padrão: o engenheiro
-`acc-<slug>-<trilha>-engineer`, pilotos e fiscais
-`acc-<slug>-<trilha>-<job>-<papel>`, mais `-<n>` na n-ésima tentativa. Ele é
-o título da aba do Orca e o nome do arquivo de log.
+Acompanhe o chefe despachando greet e cli diretamente em worktrees separados.
+Até quatro trilhas independentes podem rodar juntas. Alterações no mesmo contrato,
+migração compartilhada ou tarefas dependentes seguem em série mesmo em arquivos distintos.
 
-**Modo Orca:** cada worktree de trilha é criada como filha da worktree do
-chefe de equipe (`orca worktree create ... --parent-worktree <worktree do
-chefe de equipe>`), para o Orca mostrá-la dentro da execução. Cada agente tem
-uma aba do Orca na worktree da trilha. Liste:
-
-```text
-orca terminal list --json
-```
-
-O relatório de trilha de cada engenheiro volta para o chefe de equipe na
-mensagem `worker_done` dele, que o chefe de equipe espera com
-`orca orchestration check --wait`.
-
-**Modo em segundo plano:** worktrees e logs ficam ao lado do projeto, nunca
-dentro. Os nomes das trilhas são escolha do chefe de equipe; aqui são `greet`
-e `cli`. O relatório de trilha de cada engenheiro fica no log dele, onde o
-chefe de equipe o lê.
-
-```bash
-ls ../hello-crew-acc-logs
-tail -n 20 ../hello-crew-acc-logs/*.log
-git -C ../hello-crew-acc-greet log --oneline -3
-git -C ../hello-crew-acc-cli status --porcelain
-```
-
-```powershell
-Get-ChildItem ..\hello-crew-acc-logs
-Get-Content ..\hello-crew-acc-logs\*.log -Tail 20
-git -C ..\hello-crew-acc-greet log --oneline -3
-git -C ..\hello-crew-acc-cli status --porcelain
-```
-
-O `ls` mostra, por agente: o brief ou spec do job (`<nome>.md`), `.log`,
-`.log.err` e `.pid`, onde `<nome>` é o nome padrão acima. Para jobs de risco
-alto, e para todo job exceto baixo risco no ritmo `push`, você também verá
-prompts e achados dos fiscais. O `claude -p` só escreve o log no fim, então
-log vazio é normal enquanto ele trabalha; commits novos e arquivos alterados
-é que mostram o progresso.
+Use `orca terminal list --json` ou procure em `../<repo>-acc-logs/` pelo nome
+`acc-<slug>-<trilha>-<tarefa>-driver`. No launcher também há `ACC runs <id>`.
+Espere um relatório final por piloto com SHA, comando de teste, resultado e pendência.
 
 ## 7. Revisão e notas
 
-Quando um piloto termina, o engenheiro de corrida lê os commits dele, roda ele
+Quando um piloto termina, o chefe lê os commits dele, roda ele
 mesmo a verificação e registra a nota. Você vai ver linhas assim:
 
 ```text
 recorded opencode:<modelo> code pass 88
 ```
 
-O chefe de equipe então lê o relatório de cada trilha, roda ele mesmo as
-verificações da trilha, lê os achados dos fiscais dos jobs de risco alto e dá
-nota ao engenheiro como `coordinate`:
-
-```text
-recorded opencode:<modelo> coordinate pass 90
-```
-
 Veja o placar e a próxima escolha:
 
 ```text
 ACC score --kind code
-ACC score --kind coordinate
 ACC pick --kind code
 ```
 
@@ -274,7 +225,7 @@ vereditos dos fiscais e contagem de erros, nunca texto de log. Depois remove
 os worktrees das trilhas, as branches e `../hello-crew-acc-logs/`.
 
 O relatório final lista cada job com risco, ritmo, modelo, tentativas, notas
-dos fiscais, resultado, notas do piloto e do engenheiro, e qualquer pendência.
+dos fiscais, resultado, notas dos pilotos e qualquer pendência.
 
 ## 9. Funcionou?
 
@@ -331,8 +282,7 @@ Se o repositório não tiver remoto, pare na branch local com o merge feito.
 ```
 
 Um job, uma área de arquivos, nenhuma dúvida: sem entrevista, sem arquivos de
-spec e sem parada para aprovar. O chefe de equipe conta o plano em poucas
-linhas e pode ele mesmo tocar a engenharia da sua única trilha. Ponha em
+spec e sem parada para aprovar. O chefe despacha um piloto. Ponha em
 `SLUG2` o nome da branch nova, e então:
 
 | Comando | Saída esperada |
@@ -343,68 +293,19 @@ linhas e pode ele mesmo tocar a engenharia da sua única trilha. Ponha em
 
 Para forçar esse caminho num pedido maior, diga "sem spec" (ou "run directly").
 
-## 11. Um job de risco: fiscais e pit stop
+## 11. Uma tarefa de risco
 
-Jobs de risco alto ganham revisão independente antes de serem aceitos. Este
-exemplo usa nomes genéricos de modelos; os seus vão ser diferentes.
+Para uma migração das saudações salvas, peça um teste que comprove a preservação
+dos dados existentes. Só risco alto (autenticação, dinheiro, dados ou concorrência)
+recebe um piloto forte e um fiscal independente de outra família. Se o fiscal
+encontrar uma saudação perdida, o chefe reproduz a falha e pede um pit stop sobre
+o trabalho existente. Confira o teste e o trecho de risco alterado.
 
-Pedido:
-
-```text
-ACC, faz o greet() rejeitar nomes ruins: vazios, com mais de 64 caracteres ou
-com caracteres de controle; risk high.
-```
-
-O que acontece:
-
-1. O engenheiro de corrida roda um piloto. Passa: 14 testes, nota 90.
-2. Dois fiscais de outras famílias de modelos revisam o diff em modo somente
-   leitura. Ambos escrevem achados no formato definido pelo
-   `templates/scrutineer.md`:
-
-   ```text
-   severity | file:line | failing scenario
-   ```
-
-   Severidade é `serious`, `medium` ou `minor`. A última linha de cada arquivo
-   é `VERDICT: pass` ou `VERDICT: fail`. Ambos escrevem `VERDICT: pass`.
-3. O engenheiro de corrida faz sua própria passada no caminho de risco e
-   encontra uma brecha que os fiscais deixaram passar: `greet("\u202eabc")` (um override bidi
-   Unicode que pode falsificar a saída do terminal) é aceito.
-4. O engenheiro de corrida manda o achado confirmado de volta para o **mesmo
-   modelo do piloto** numa sessão nova — um **pit stop**. Ele corrige em cima do próprio trabalho (sem reset) e
-   adiciona 13 casos de teste novos rejeitando caracteres de formatação Unicode.
-   Novo resultado: 27 testes, nota 92.
-5. O engenheiro de corrida tira pontos dos dois fiscais pela falha
-   (`ACC record --kind review`). O chefe de equipe lê os achados quando
-   confere o relatório da trilha.
-
-Arquivos deixados em `../hello-crew-acc-logs/` para este job (modo em segundo plano):
-
-```text
-<nome>.md                            # spec do job
-<nome>.log                           # stdout do piloto
-<nome>.log.err                       # stderr do piloto
-<nome>.pid                           # PID do piloto
-<nome>-prompt.md                     # prompt do fiscal (um por fiscal)
-<nome>.md                            # achados do fiscal (um por fiscal)
-```
-
-onde `<nome>` é o nome padrão `acc-<slug>-<trilha>-<job>-<papel>[-<n>]`;
-o `<nome>` de cada fiscal já termina em `-scrutineer-1`, `-scrutineer-2`,
-então nenhum sufixo de papel é acrescentado.
-
-Três regras relacionadas do método Pit Wall:
-
-- **Pneus novos**: antes de cada nova tentativa de um job, o worktree da trilha
-  é resetado para o commit que tinha antes do job começar, para o próximo piloto
-  nunca herdar edições ou arquivos não rastreados de uma tentativa que falhou.
-- **Limite de pit stops**: um job tem no máximo 2 pit stops; cada um recebe sua
-  própria nota com "(pit stop <n>)" no título do job. Depois do limite o job
-  passa ou vai para Relay.
-- **Relay**: quando um stint falha, a tentativa 2 usa outro modelo com pneus
-  novos; a tentativa 3 sobe um degrau de custo, ainda com pneus novos; depois de
-  três tentativas falhadas o engenheiro conserta o job ele mesmo ou para a trilha.
+Cabe uma correção por tentativa e um Relay por tarefa. Experimente
+`ACC pick --kind code --max-cost included --exclude opencode:provider/model-a --json`
+excluindo cada modelo que falhou. Uma lista vazia retorna código 1. Mantenha o teto.
+Antes de reset ou limpeza, confira se o despacho anterior terminou, a base está
+correta e o worktree é exclusivo. Na dúvida, preserve o worktree.
 
 ## 12. Duas máquinas (opcional)
 
