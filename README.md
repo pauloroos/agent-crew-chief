@@ -68,7 +68,7 @@ Before `ACC launch --crew` (default), put approved strong IDs in priority order 
 `~/.crew-chief/chief.toml` (or `$CREW_CHIEF_HOME/chief.toml`). Example placeholders:
 
 ```toml
-combo = "chefe-rdl"
+combo = "crew-chief"
 models = ["provider/strong-a", "provider/strong-b"]
 probe = ["/opt/team/check-route"]
 ```
@@ -160,9 +160,11 @@ without `--project`. A model that is not in your `models.toml` is recorded, with
 a warning. Commands that read the ledger skip a line they cannot read as a
 grade and say how many on stderr; the line stays in the file.
 
-**How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, the
-cheapest tier wins (the higher score inside a tier). If none qualifies yet, it
-names the best score so far (a tie goes to the cheaper) and says "not proven
+**How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, it
+draws one at random from the cheapest tier, so that no single quota runs dry. If
+none qualifies yet, it names a model from your `models.toml` that has no grade for
+that kind of work, the cheapest tier first. Only when all of them have been tried
+does it name the best score so far (a tie goes to the cheaper) and say "not proven
 yet". `--max-cost` drops every model above that tier first.
 
 ## Scores on several machines
@@ -305,7 +307,7 @@ Steering a run:
 - **Limit cost:** say "free models only" or "nothing above included"; the
   crew chief passes `--max-cost free|included|cheap|paid` to `ACC pick`.
 
-The twelve commands. `ACC` is `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+The fourteen commands. `ACC` is `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
 (or `.claude/skills/...`) in a project where the skill is installed, and the same
 path under `~/` when it is installed for the whole machine. On Windows it is
 `python -I`:
@@ -407,9 +409,9 @@ project says how in `.crew-chief/smoke.toml`:
 start = "uv run uvicorn app.main:app --port {port}"   # {port}: a free port ACC picks
 ready = "/healthz"                                    # polled until it answers below 500
 env = { APP_ENV = "test" }
-routes = ["/", "/api/v1/items"]                        # each must answer below 500
-preview = "ssh host dev-rdl preview {repo} {branch}"   # optional: prints the preview URL last
-preview_teardown = "ssh host dev-rdl preview-apagar {repo} {branch}"
+routes = ["/", "/api/v1/items"]                        # each must answer below 400, or 401/403
+preview = "ssh host deploy preview {repo} {branch}"    # optional: prints the preview URL last
+preview_teardown = "ssh host deploy remove {repo} {branch}"
 preview_headers = { "CF-Access-Client-Id" = "$CF_ACCESS_CLIENT_ID" }
 
 [[screen]]

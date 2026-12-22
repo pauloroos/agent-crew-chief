@@ -70,7 +70,7 @@ de preferência em `~/.crew-chief/chief.toml` (ou `$CREW_CHIEF_HOME/chief.toml`)
 Substitua os valores do exemplo.
 
 ```toml
-combo = "chefe-rdl"
+combo = "crew-chief"
 models = ["provider/strong-a", "provider/strong-b"]
 probe = ["/opt/team/check-route"]
 ```
@@ -164,10 +164,12 @@ sem `--project`. Um modelo que não está no seu `models.toml` é registrado, co
 aviso. Os comandos que leem o ledger pulam a linha que não conseguem ler como
 nota e dizem quantas foram na saída de erro; a linha continua no arquivo.
 
-**Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ganha
-a faixa mais barata (o score maior dentro da faixa). Se nenhum chegou lá
-ainda, ele aponta o melhor score até agora (empate vai para o mais barato) e
-avisa "not proven yet". `--max-cost` tira antes todo modelo acima daquela faixa.
+**Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ele
+sorteia um da faixa mais barata, para não esgotar a cota de um só. Se nenhum
+chegou lá ainda, aponta um modelo do seu `models.toml` sem nota naquele tipo de
+trabalho, começando pela faixa mais barata. Só quando todos já foram testados ele
+aponta o melhor score até agora (empate vai para o mais barato) e avisa "not proven
+yet". `--max-cost` tira antes todo modelo acima daquela faixa.
 
 ## Placar em várias máquinas
 
@@ -310,7 +312,7 @@ Conduzindo uma execução:
 - **Limitar custo:** diga "só modelos grátis" ou "nada acima de included"; o
   chefe de equipe passa `--max-cost free|included|cheap|paid` para o `ACC pick`.
 
-Os doze comandos. `ACC` é `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+Os catorze comandos. `ACC` é `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
 (ou `.claude/skills/...`) num projeto com a skill instalada, e o mesmo caminho
 dentro de `~/` quando ela está instalada na máquina toda. No Windows é
 `python -I`:

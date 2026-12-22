@@ -8,9 +8,9 @@ The project says how, in ``.crew-chief/smoke.toml``::
     ready = "/healthz"                                    # polled until it answers below 500
     ready_timeout = 90                                     # seconds (default 60)
     env = { APP_ENV = "test" }                             # added to the app's environment
-    routes = ["/", "/api/v1/items"]                        # each must answer, and below 500
-    preview = "ssh host dev-rdl preview {repo} {branch}"   # optional: last stdout line = the preview URL
-    preview_teardown = "ssh host dev-rdl preview-apagar {repo} {branch}"
+    routes = ["/", "/api/v1/items"]                        # each must answer below 400, or 401/403
+    preview = "ssh host deploy preview {repo} {branch}"    # optional: last stdout line = the preview URL
+    preview_teardown = "ssh host deploy remove {repo} {branch}"
     preview_headers = { "CF-Access-Client-Id" = "$CF_ACCESS_CLIENT_ID" }   # $VARS from the environment
 
     [[screen]]
