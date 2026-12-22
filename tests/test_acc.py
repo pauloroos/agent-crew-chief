@@ -197,6 +197,62 @@ def test_record_warns_about_a_model_that_is_not_listed(ledger_home: Path, tmp_pa
     assert len(ledger.ledger_path().read_text(encoding="utf-8").splitlines()) == 4
 
 
+def _ledger_with_two_bad_lines(*models: str) -> bytes:
+    """Three good grades, a line that is not an object and one that is not UTF-8; returns the file's bytes."""
+    for value, model in zip((90, 80, 70), models or ("m", "m", "m")):
+        ledger.append({"kind": "code", "agent": "opencode", "model": model, "cost": "free", "outcome": "pass",
+                       "score": value, "project": "shop"})
+    with ledger.ledger_path().open("ab") as handle:
+        handle.write(b'42\n{"kind": "code", "note": "caf\xe9"}\n')
+    return ledger.ledger_path().read_bytes()
+
+
+def test_a_strange_line_is_skipped_with_a_warning_and_kept_in_the_file(tmp_path: Path, monkeypatch, capsys):
+    # a number left by a hand edit, or one byte that is not UTF-8, used to break score, pick and summary
+    monkeypatch.chdir(tmp_path)
+    before = _ledger_with_two_bad_lines()
+    for command in (["score", "--json"], ["pick", "--kind", "code", "--json"]):
+        assert main(command) == 0, command
+        captured = capsys.readouterr()
+        assert len(captured.err.splitlines()) == 1 and "skipped 2 lines" in captured.err, command
+        if command[0] == "score":
+            assert [r["n"] for r in json.loads(captured.out)] == [3]
+        else:
+            assert json.loads(captured.out)["pick"]["n"] == 3
+        assert ledger.ledger_path().read_bytes() == before
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "60") == 0
+    after = ledger.ledger_path().read_bytes()
+    assert after.startswith(before) and len(after.splitlines()) == 6
+    assert [e["score"] for e in ledger.read()] == [90, 80, 70, 60]
+
+
+def test_summary_counts_the_grades_around_strange_lines(ledger_home: Path, monkeypatch, capsys):
+    monkeypatch.setenv("CREW_CHIEF_JOB_ID", "20261101-000000-abc123")  # the run started before the grades
+    before = _ledger_with_two_bad_lines("a", "b", "c")
+    assert main(["summary", "--job", "x", "--project", "shop"]) == 0
+    assert "skipped 2 lines" in capsys.readouterr().err
+    (written,) = (ledger_home / "jobs").glob("*/*.jsonl")
+    assert json.loads(written.read_text(encoding="utf-8"))["modelos_usados"] == ["opencode:a", "opencode:b", "opencode:c"]
+    assert ledger.ledger_path().read_bytes() == before
+
+
+def test_pick_warns_once_when_every_model_is_benched(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CREW_CHIEF_JOB_DIR", str(tmp_path / "jobs"))
+    _ledger_with_two_bad_lines()
+    _failed_run(tmp_path / "jobs", "r1", "m", "Error: Model unavailable: x\n")
+    assert main(["pick", "--kind", "code"]) == 0
+    assert len(capsys.readouterr().err.splitlines()) == 1
+
+
+def test_blank_lines_are_not_reported(capsys):
+    ledger.append({"kind": "code", "agent": "a", "model": "m", "score": 80})
+    with ledger.ledger_path().open("ab") as handle:
+        handle.write(b"\n  \n")
+    assert len(ledger.read()) == 1
+    assert capsys.readouterr().err == ""
+
+
 def test_cli_import(tmp_path: Path, capsys):
     assert main(["import", str(_v06_project(tmp_path))]) == 0
     assert "imported 2 grades from shop" in capsys.readouterr().out

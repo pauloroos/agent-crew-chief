@@ -155,7 +155,8 @@ avaliado num projeto ajuda a escolha no próximo.
 O `ACC record` recusa dois enganos certos: um `pass` com nota abaixo de 40 (a
 escala é de 0 a 100, então 8 de 10 é 80) e, fora de um repositório git, uma nota
 sem `--project`. Um modelo que não está no seu `models.toml` é registrado, com um
-aviso.
+aviso. Os comandos que leem o ledger pulam a linha que não conseguem ler como
+nota e dizem quantas foram na saída de erro; a linha continua no arquivo.
 
 **Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ganha
 a faixa mais barata (o score maior dentro da faixa). Se nenhum chegou lá

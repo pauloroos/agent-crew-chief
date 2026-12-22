@@ -151,7 +151,8 @@ one project helps the pick in the next.
 `ACC record` refuses two sure mistakes: a `pass` with a score below 40 (the
 scale is 0 to 100, so 8 out of 10 is 80) and, outside a git repository, a grade
 without `--project`. A model that is not in your `models.toml` is recorded, with
-a warning.
+a warning. Commands that read the ledger skip a line they cannot read as a
+grade and say how many on stderr; the line stays in the file.
 
 **How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, the
 cheapest tier wins (the higher score inside a tier). If none qualifies yet, it

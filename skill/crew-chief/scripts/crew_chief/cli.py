@@ -233,10 +233,11 @@ def _benched(job_dir: Path | None = None, now: datetime | None = None) -> set[st
     return out
 
 
-def _pick_rows(kind: str, declared: list[dict] | None, exclude: list[str], bench: bool = True) -> list[dict]:
+def _pick_rows(entries: list[dict], kind: str, declared: list[dict] | None, exclude: list[str],
+               bench: bool = True) -> list[dict]:
     """The pick's candidates, best first: the declared models (graded or not), else the scoreboard. With ``bench``,
     models that just failed on their provider are left out (callers retry with bench=False: never an empty pick)."""
-    rows = score.table(ledger.read(), kind)
+    rows = score.table(entries, kind)
     if declared is not None:
         candidates = []
         for m in declared:
@@ -257,8 +258,9 @@ def _pick_rows(kind: str, declared: list[dict] | None, exclude: list[str], bench
 def _suggest(kind: str, declared: list[dict] | None, exclude: list[str], max_cost, keep=lambda r: True):
     """(best, rows): the pick without the benched models, else with them (the bench never empties a pick, even after
     the caller's own filters: cost ceiling, agent)."""
+    entries = ledger.read()  # once: it warns about the lines it skips
     for bench in (True, False):
-        rows = [r for r in _pick_rows(kind, declared, exclude, bench) if keep(r)]
+        rows = [r for r in _pick_rows(entries, kind, declared, exclude, bench) if keep(r)]
         best = score.suggest(rows, max_cost)
         if best:
             return best, rows
