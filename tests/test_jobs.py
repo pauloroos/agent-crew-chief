@@ -142,3 +142,18 @@ def test_sync_runs_under_the_lock(tmp_path, monkeypatch):
     monkeypatch.setattr(sync, "_run_sync",
                         lambda home, url: seen.append((ledger.ledger_path().parent / ".lock").exists()) or 0)
     assert sync.run_sync(tmp_path, "url") == 0 and seen == [True]
+
+
+def test_a_line_that_is_not_utf8_does_not_stop_the_summary(ledger_home, tmp_path, monkeypatch):
+    # one bad byte in this machine's month file used to break ACC summary
+    monkeypatch.setenv("CREW_CHIEF_MACHINE", "box")
+    monkeypatch.setenv("CREW_CHIEF_JOB_ID", "20261101-000000-abc123")
+    month = ledger_home / "jobs" / "box" / "2026-11.jsonl"
+    month.parent.mkdir(parents=True)
+    before = b'{"id": "good"}\n{"id": "caf\xe9"}\n42\n'
+    month.write_bytes(before)
+    assert jobs.known_ids("box") == {"good"}
+    command = ["summary", "--job", "x", "--project", "shop", "--logs", str(tmp_path / "none")]
+    assert main(command) == 0 and main(command) == 0
+    after = month.read_bytes()
+    assert after.startswith(before) and len(after.splitlines()) == 4  # kept, and the same run is written once
