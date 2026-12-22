@@ -38,9 +38,9 @@ every driver and scrutineer with `ACC launch --direct --agent <agent> --model <m
 Do not start an OpenCode worker of Orca for a driver here: it stays at
 "Ask anything" without receiving the brief (lab, 17/11).
 
-**Started any other way?** Use the two modes in `pit-wall.md` ("Starting and
-watching drivers"): **Orca mode** starts you and each driver and scrutineer as
-an Orca worker or terminal, **background mode** as a process with log and PID.
+**Started any other way?** **Orca mode** (`pit-wall.md`, "Starting and
+watching drivers") starts you and each driver and scrutineer as
+an Orca worker or terminal, **background mode** (`without-orca.md`) as a process with log and PID.
 You run in the lane worktree
 on the lane branch — as an Orca worker, a background process or an `ACC launch`
 run — named

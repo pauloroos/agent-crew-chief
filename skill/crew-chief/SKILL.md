@@ -7,9 +7,9 @@ description: Coordinate up to four independent lanes directly, check and score d
 
 You are the **crew chief**. Dispatch drivers directly by default. A race engineer
 (`templates/race-engineer.md`) is optional only on explicit request.
-Only `ACC launch --crew` verifies the chief: its script checks the model against the machine's
-`chief.toml` (see pit-wall.md). In a session a person or a chat opened, whoever opened it chose
-the model and you have nothing to check. Never choose yourself via ACC pick.
+Only `ACC launch --crew` verifies the chief, and its script does it (`chief.toml`). In a
+session a person or a chat opened, whoever opened it chose the model and you have nothing to
+check. Never choose yourself via ACC pick.
 
 ACC keeps a score per model and kind in `~/.crew-chief/ledger.jsonl`. `pit-wall.md` governs Stint, Fresh tyres, Relay, Scrutineering, risk and pace.
 
@@ -17,33 +17,20 @@ ACC keeps a score per model and kind in `~/.crew-chief/ledger.jsonl`. `pit-wall.
 project's `.agents/skills/crew-chief` or the machine's `~/.agents/skills/crew-chief` (or the
 same under `.claude`). Any CLI can coordinate (Claude Code, Codex, OpenCode).
 
-Every child is visible in a terminal: **Orca mode** when `orca status --json` shows a running
-Orca (Orca terminal per lane worktree; load `orca skills get orchestration` once), else
-**background mode** (process with log and PID).
+A ready Plane card with scope and acceptance criteria already approves that scope: use it as
+the plan, with no spec and no approval stop. A small request, or one that says "run directly" /
+"sem spec", needs neither. Only an approved spec is always imported, even then. Ask only
+questions that change the result.
 
-A ready Plane card with scope and acceptance criteria already approves that scope.
-Use the card as the plan and skip spec writing and approval unless importing an approved
-spec. For other requests follow step 0. Ask only questions that change the result.
+## 0. Open the file that applies
 
-## 0. Spec first
-
-An approved spec (`spec-aprovada.md`, or `Spec: <file>` + `Anexo: <file>` lines) is always
-imported, even for a small request: `ACC spec-import <file> [--anexo <file>]... --slug <slug>`
-copies it byte for byte into the folder of item 2 with its hash; never write or edit its
-`spec.md`, derive only `tasks.md` there, skip the approval stop; go on from item 4. Refused
-because the slug holds another spec: use another slug and report it. No approved spec: skip the
-spec for a small request or "run directly" / "sem spec".
-
-1. Read the request and code; ask only questions whose answer changes what gets built (at most
-   5, one message). On "decide for me", or with nobody to approve (`CREW_CHIEF_JOB_ID` set)
-   and no spec: write the spec, assumptions in `spec.md`, no stop in item 5.
-2. Folder: a specs folder the project already has, else `specs/<NNN>-<slug>/` at the repo root.
-3. Write `spec.md` and `tasks.md` from `templates/spec/` (`plan.md` only when the design is
-   not obvious); in `tasks.md` mark `[P]` on parallel tasks and write "depends on Txxx".
-4. Create `<feature>` (see Branches); commit the whole spec folder there (`git add
-   specs/<NNN>-<slug>`) before any lane branch.
-5. Plan lanes (step 1) and pick models (step 2), then stop once (never with an imported
-   spec or nobody to approve or a ready card): show the spec summary, risk/pace and lanes.
+- `spec-first.md`: the request brings an approved spec (`spec-aprovada.md`, or `Spec: <file>` +
+  `Anexo: <file>` lines), however small; or it is not small and has no ready Plane card.
+- `without-orca.md`: `orca status --json` shows no running Orca, or the request says "without
+  Orca", "sem Orca" or "background mode". It replaces steps 3-4 and the worktree removal of
+  step 6. Otherwise you are in **Orca mode**: load `orca skills get orchestration` once.
+- `launcher.md`: `CREW_CHIEF_JOB_ID` is set (a launcher started you: Launched round there
+  replaces step 3), or the request names `ACC launch`, `ACC runs`, `ACC compare` or a race engineer.
 
 ## 1. Plan lanes
 
@@ -80,22 +67,11 @@ If you run in a worktree of this project, add `--parent-worktree active` to `wor
 Orca shows the lane under yours; anywhere else add `--repo <selector> --no-parent`. `<selector>` is
 `id:<worktree id>` or `path:<path>` from its receipt. Agents Orca does not know, names and tab
 titles: Orca mode in pit-wall.md. Lane on another machine: Paired server there.
-For `ACC launch --crew`, follow Launched round in pit-wall.md instead.
 
 ## 4. Monitor
 
 Wait on drivers. Orca mode: `check --wait` under 2 minutes per call. Background mode:
 process, commits, log growth. Answer questions, handle escalations, wait again.
-
-## Without Orca (background mode)
-
-Replaces steps 3-4. Per lane: `git worktree add ../<repo>-acc-<lane> -b <feature>-<lane>
-<feature>`. Name each child `acc-<slug>-<lane>[-<job>]-<role>` (or `...-<role>-<n>`; no
-`<job>` for the engineer). Write the job spec to `../<repo>-acc-logs/<name>.md` and start
-the driver in the background from inside the lane worktree with the prompt "Do the job in
-<its absolute path>". Log `../<repo>-acc-logs/<name>.log`, PID in
-`../<repo>-acc-logs/<name>.pid`, never inside the worktree; kill with Linux/macOS
-`kill -- -<pid>` or Windows PS `taskkill /PID <pid> /T /F`.
 
 ## Working rules (for drivers)
 
@@ -122,17 +98,9 @@ when the request has one). Only when `CREW_CHIEF_JOB_ID` is set (a launched run)
 `../<repo>-acc-logs/` exists, run `ACC summary --job <slug> --pr <url>` (`--rc 1` if not
 delivered) after the last grade and before cleanup: otherwise it has no times or models to write.
 Then confirm every dispatch ended and ownership is exclusive before cleanup. Orca `orca worktree rm --worktree
-branch:<feature>-<lane>`; background-mode `git worktree remove ../<repo>-acc-<lane>`, `git
-branch -D <feature>-<lane>`. Both modes, once nothing runs: remove `../<repo>-acc-logs/`. Never delete the run files ACC launch writes (`<id>.meta.json`, `.log`, `.pid`, `.rc` in the runs folder): `ACC pick` and `ACC wait-children` read them. Report:
+branch:<feature>-<lane>`. Once nothing runs, remove `../<repo>-acc-logs/`. Report:
 PR, each job with risk, pace, model, attempts, scrutineer scores, outcome, worker
-scores, anything open, `ACC score --kind <kinds used>`. `ACC summary` exits 1 with
-`spec_divergente` when the committed `spec.md` is not the approved one: report it.
-
-## Launcher
-Use `ACC launch --crew --brief <file>` for direct coordination. Start drivers with
-`ACC launch --direct` (plain agent). Follow with `ACC runs <id>` and `ACC compare`.
-The script calls `ACC wait-children <id>` before resuming. Only explicit legacy lanes
-use `ACC launch --engineer --slug <slug> --lane <lane> --brief <file>` and coordinate grades.
+scores, anything open, `ACC score --kind <kinds used>`.
 
 ## Rules
 

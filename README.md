@@ -353,6 +353,11 @@ unzip it and run `python install.py /path/to/project` from the unzipped folder.
 puts back a snippet whose markers you removed. Commit the installed files, so
 every lane worktree has the skills too.
 
+The chief always reads `SKILL.md`. The other files of the skill are opened when they
+apply: `pit-wall.md` (the method in detail), `spec-first.md` (a request that needs a
+spec or brings an approved one), `without-orca.md` (background mode) and `launcher.md`
+(`ACC launch`).
+
 For every repository on the machine at once (into `~/.claude`, `~/.agents`,
 `~/.gemini`; same `--no-superpowers` / `--no-ponytail` flags, plus `--dry-run`):
 

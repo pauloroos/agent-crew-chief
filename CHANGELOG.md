@@ -23,6 +23,7 @@ which keeps their full history, releases and changelog.
 - Docs: the `ACC` command is `python3 -I` (`python -I` on Windows), in the project's or the machine's skill folder. The full command list is in the README, no longer required in `SKILL.md`.
 - Docs: dispatch in Orca mode is written the way it works. The driver brief goes in a file (`--spec-file`), Orca creates the Run itself, a lane is a child worktree only when the chief runs in a worktree of the project, and tab titles are optional. New: a lane on another machine whose Orca is paired (`--environment`, `--on`). The warning about OpenCode workers is for launched runs only.
 - Docs: the chief runs `ACC summary` only after a launched run or one that left a logs folder. In any other run it wrote zero minutes and no models.
+- Docs: `SKILL.md` is about a quarter shorter. The spec stage, the mode without Orca and the launcher moved to `spec-first.md`, `without-orca.md` and `launcher.md`, installed next to it, and step 0 says which sign in the request or the machine opens each one.
 
 ## [0.18.0] - 2026-11-22
 

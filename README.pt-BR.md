@@ -358,6 +358,10 @@ e `.gemini/skills/`, e põe um trecho curto entre
 recoloca um trecho cujos marcadores você removeu. Faça commit dos arquivos
 instalados, para todo worktree de trilha ter as skills também.
 
+O chefe lê sempre o `SKILL.md`. Os outros arquivos da skill são abertos quando servem:
+`pit-wall.md` (o método em detalhe), `spec-first.md` (pedido que precisa de spec ou traz
+uma aprovada), `without-orca.md` (modo segundo plano) e `launcher.md` (`ACC launch`).
+
 Para todos os repositórios da máquina de uma vez (em `~/.claude`, `~/.agents`,
 `~/.gemini`; as mesmas flags `--no-superpowers` / `--no-ponytail`, mais `--dry-run`):
 

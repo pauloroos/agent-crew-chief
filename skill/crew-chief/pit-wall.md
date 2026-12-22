@@ -2,16 +2,6 @@
 
 The crew chief runs each lane directly unless an engineer was explicitly requested.
 
-## Chief verification
-
-For `ACC launch --crew` only. The launcher's script does all of it, at start and
-at every resume; the chief has no step to follow. It asks the probe configured in
-the machine owner's `chief.toml` for the named combo and agent, then pins a
-verified non-free ID from the owner's list, without fallback. If verification
-fails it keeps the brief and session, writes the next retry time
-(`<id>.retry.json`), alerts once and retries after 60 seconds, doubling to 15
-minutes. It never sends the request to a default model or an opaque combo.
-
 ## Stint
 
 One driver does one job in its lane worktree; that run is a **Stint**. Before
@@ -98,17 +88,7 @@ The standard name is `acc-<slug>-<lane>-<job>-<role>` for the first attempt and
 the feature branch (`acc/<slug>`, or the description of the requested `Branch:`), `<job>` is a short slug of the job title, and
 `<role>` is `driver` or `scrutineer`. Use it for the brief, the log and the
 findings file. Without Orca it is required: the files are found by it.
-
-### Launched round
-
-In a one-shot run the chief (or optional engineer) starts each driver and reviewer with
-`ACC launch --direct --agent <agent> --model <model> --title <standard name> --brief <file>` inside the
-lane worktree, and waits for it with `ACC runs <id>` in short checks (the state
-`finished` or `failed` ends the wait). In a launched
-round only, do not start an OpenCode worker of Orca for a driver: it stays at
-"Ask anything" without receiving the brief (lab, 17/11). In a chief session you
-opened yourself `worker-start --agent opencode` works.
-Wait for delivery and ACC summary before ending the chief turn.
+Started by a launcher: `launcher.md`. Without Orca: `without-orca.md`.
 
 ### Orca mode
 
@@ -149,27 +129,9 @@ That machine has its own clone. The base commit must exist there before the
 worktree does, the job's check runs there, and the lane's commits must be in your
 checkout before you merge. `orca worktree rm` also takes `--environment <server>`.
 
-### Background mode
+### Monitor
 
-Without Orca, write the job spec to `../<repo>-acc-logs/<name>.md` and start
-the driver in the background from inside the lane worktree with the prompt "Do
-the job in <its absolute path>" (a spec on the command line breaks on Windows).
-Log `../<repo>-acc-logs/<name>.log`, PID in `../<repo>-acc-logs/<name>.pid`,
-never inside the worktree:
-
-```text
-claude -p "<prompt>" --model <model> --dangerously-skip-permissions   # refused as root
-codex exec -C <worktree> -s workspace-write -m <model> "<prompt>" < /dev/null
-opencode run --standalone --auto -m <model> "<prompt>"
-# Linux/macOS: start (job control off, so $! is the driver), then kill its group
-set +m; setsid nohup <cmd> > "<log>" 2>&1 & echo $! > "<pidfile>"
-kill -- -<pid>
-# Windows (PowerShell): start, then kill the whole tree
-$p = Start-Process cmd -ArgumentList '/c <cmd>' -WorkingDirectory <worktree> -PassThru -WindowStyle Hidden -RedirectStandardOutput "<log>" -RedirectStandardError "<log>.err"; Set-Content "<pidfile>" $p.Id -Encoding ascii
-taskkill /PID <pid> /T /F
-```
-
-**Monitor.** Each wait stays under 2 minutes (a harness that blocks long sleeps
+Each wait stays under 2 minutes (a harness that blocks long sleeps
 takes a background wait that ends when the driver exits). The progress signals
 work in both modes: Orca `orca orchestration worker-read --dispatch <id>
 --source auto --json`; background growth of the log and its `.err`, where

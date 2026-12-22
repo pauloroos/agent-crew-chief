@@ -12,6 +12,7 @@ SKILL_MD = ROOT / "skill" / "crew-chief" / "SKILL.md"
 README = ROOT / "README.md"
 README_PT = ROOT / "README.pt-BR.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
+SPEC_FIRST, WITHOUT_ORCA, LAUNCHER = (SKILL_MD.parent / f"{n}.md" for n in ("spec-first", "without-orca", "launcher"))
 TUTORIALS = (ROOT / "docs" / "tutorial.md", ROOT / "docs" / "tutorial.pt-BR.md")
 
 
@@ -34,22 +35,30 @@ def test_the_skill_says_who_verifies_the_chief_and_how_to_run_acc():
         assert phrase in skill, phrase
 
 
-def test_skill_md_covers_spec_kit_skills_and_plain_mode():
-    text = _read(SKILL_MD)
-    for phrase in (
-        "specs/",
-        "tasks.md",
-        "test-driven-development",
-        "systematic-debugging",
-        "verification-before-completion",
-        "ponytail",
-        "git worktree add",
-        "taskkill",
-        "kill --",
+def test_skill_covers_spec_kit_skills_and_plain_mode():
+    for path, phrases in (
+        (SPEC_FIRST, ("specs/", "tasks.md")),
+        (SKILL_MD, ("test-driven-development", "systematic-debugging", "verification-before-completion", "ponytail")),
+        (WITHOUT_ORCA, ("git worktree add", "taskkill", "kill --")),
     ):
-        assert phrase in text, phrase
+        for phrase in phrases:
+            assert phrase in _read(path), (path.name, phrase)
     for name in ("spec", "plan", "tasks"):
         assert (SKILL_MD.parent / "templates" / "spec" / f"{name}.md").is_file(), name
+
+
+def test_skill_md_says_when_to_open_each_file_that_left_it():
+    """A chief that follows the skill must see, in SKILL.md itself, the sign that sends it to the file."""
+    lines = " ".join(_read(SKILL_MD).split()).split(" - ")
+    for path, signs in (
+        (SPEC_FIRST, ("`spec-aprovada.md`", "`Spec: <file>`", "`Anexo: <file>`", "no ready Plane card")),
+        (WITHOUT_ORCA, ("`orca status --json`", "without Orca", "sem Orca", "background mode")),
+        (LAUNCHER, ("`CREW_CHIEF_JOB_ID`", "`ACC launch`", "`ACC runs`", "race engineer")),
+    ):
+        assert path.is_file(), path.name
+        (line,) = [text for text in lines if text.startswith(f"`{path.name}`")]
+        for sign in signs:
+            assert sign in line, (path.name, sign)
 
 
 def test_version_is_current_and_changelog_has_its_section():
@@ -79,9 +88,10 @@ def test_the_engineer_of_a_launched_round_starts_its_drivers_with_acc_launch():
     for phrase in ("ACC launch --direct", "--title", "ACC runs <id>", "lane worktree",
                    "end your turn", "lane report", "Ask anything"):
         assert phrase in template, phrase
-    wall = _read(SKILL_MD.parent / "pit-wall.md")
-    for phrase in ("ACC launch --direct", "ACC runs <id>", "ends the lane"):
-        assert phrase in wall, phrase
+    for path, phrases in ((LAUNCHER, ("ACC launch --direct", "ACC runs <id>")),
+                          (SKILL_MD.parent / "pit-wall.md", ("ends the lane",))):
+        for phrase in phrases:
+            assert phrase in _read(path), (path.name, phrase)
 
 
 def test_the_command_list_of_each_readme_has_every_subcommand():
@@ -144,7 +154,7 @@ def test_no_invisible_bom_characters_in_sources():
 
 
 def test_skill_regra_spec_aprovada():
-    skill = " ".join(_read(SKILL_MD).split())
+    skill = " ".join(_read(SPEC_FIRST).split())
     for phrase in ("`spec-aprovada.md`", "`Spec: <file>`", "`ACC spec-import <file> [--anexo <file>]... --slug <slug>`",
                    "never write or edit its `spec.md`", "derive only `tasks.md`", "skip the approval stop",
                    "nobody to approve", "assumptions in `spec.md`", "`spec_divergente`",
@@ -164,7 +174,7 @@ def test_dispatch_in_orca_is_written_the_way_it_works():
     assert "### Paired server" in _read(SKILL_MD.parent / "pit-wall.md") and "Paired server" in step
     assert "`--environment <server>`" in wall and "worker-start --on <server>" in wall
     # the OpenCode warning is about launched runs only
-    assert "In a chief session you opened yourself `worker-start --agent opencode` works" in wall
+    assert "In a chief session opened by a person or a chat, `worker-start --agent opencode` works" in " ".join(_read(LAUNCHER).split())
 
 
 def test_summary_only_runs_when_it_has_something_to_say():

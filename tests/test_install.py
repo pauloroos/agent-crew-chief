@@ -91,7 +91,8 @@ def test_deploys_to_all_four_cli_paths(tmp_path):
         ".gemini/skills/crew-chief",
     ):
         root = project / relative
-        assert (root / "SKILL.md").is_file()
+        for name in ("SKILL", "pit-wall", "spec-first", "without-orca", "launcher"):
+            assert (root / f"{name}.md").is_file(), name
         assert (root / "scripts" / "crew-chief.py").is_file()
         assert (root / "templates" / "snippet.md").is_file()
 
