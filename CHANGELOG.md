@@ -13,6 +13,9 @@ which keeps their full history, releases and changelog.
 - Dispatch drivers directly in up to four independent lanes. Ready Plane cards with scope and acceptance criteria skip approval. Serialize coupled work, limit corrections and model changes, and require one independent reviewer only at high risk. Verify dispatch termination and exclusive ownership before cleanup.
 - Breaking change for crew launches: configure machine-local `chief.toml` and a trusted route probe. Pin the verified chief at startup and resume, preserving the session and backing off with one alert when unavailable.
 - Enforce empty model lists, exclusions and the tighter cost ceiling. `pick --json` returns 1 without a candidate. `models --json` also works without a file.
+- `ACC record` refuses a `pass` with a score below 40, almost always a grade on a 0 to 10 scale that would sink the model's mean, and says the scale is 0 to 100.
+- `ACC record` outside a git repository asks for `--project` instead of filing the grade under the folder's name. Inside a repository nothing changes.
+- `ACC record` warns, in one line on stderr, when there is a `models.toml` and the graded model is not in it or is disabled there. The grade is recorded.
 
 ## [0.18.0] - 2026-11-22
 

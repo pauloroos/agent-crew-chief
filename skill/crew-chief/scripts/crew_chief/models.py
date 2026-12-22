@@ -34,9 +34,9 @@ def repo_root(cwd: Path | None = None) -> Path | None:
     return Path(common).parent
 
 
-def repo_name(cwd: Path | None = None) -> str:
+def git_name(cwd: Path | None = None) -> str | None:
     """The repository's name: its origin's, so a copy in ``<repo>.jobs/<id>`` is still ``<repo>``; else the main
-    checkout's folder; else ``cwd``'s folder."""
+    checkout's folder; None outside git."""
     try:
         url = subprocess.run(["git", *(["-C", str(cwd)] if cwd else []), "remote", "get-url", "origin"],
                              capture_output=True, text=True, check=True).stdout.strip()
@@ -46,7 +46,12 @@ def repo_name(cwd: Path | None = None) -> str:
     if name:
         return name
     root = repo_root(cwd)
-    return root.name if root is not None else (cwd or Path.cwd()).name
+    return root.name if root is not None else None
+
+
+def repo_name(cwd: Path | None = None) -> str:
+    """``git_name``, else ``cwd``'s folder."""
+    return git_name(cwd) or (cwd or Path.cwd()).name
 
 
 def project_path() -> Path | None:

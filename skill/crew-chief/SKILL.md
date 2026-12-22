@@ -120,6 +120,7 @@ attempt, one Relay per job and one independent reviewer only for high risk.
 Record each driver, correction and reviewer once with `ACC record --kind <kind>
 --agent <agent> --model <model> --cost <tier> --outcome <pass|fail> --score <n>
 --minutes <n> --lane <lane> --job "<title>" --note "<why>"`. Reviewers use `review`.
+Outside the project's git repository add `--project <repo>`, or the grade is refused.
 
 ## 6. Deliver
 When every lane passed: in your checkout on `<feature>`, merge each lane (`git merge --no-ff

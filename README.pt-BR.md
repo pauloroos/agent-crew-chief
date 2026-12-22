@@ -152,6 +152,11 @@ avaliado num projeto ajuda a escolha no próximo.
 - **cost**: a faixa do último job: `free`, `included` (um plano que você já
   paga), `cheap`, `paid`. Um modelo sem custo registrado conta como o mais caro.
 
+O `ACC record` recusa dois enganos certos: um `pass` com nota abaixo de 40 (a
+escala é de 0 a 100, então 8 de 10 é 80) e, fora de um repositório git, uma nota
+sem `--project`. Um modelo que não está no seu `models.toml` é registrado, com um
+aviso.
+
 **Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ganha
 a faixa mais barata (o score maior dentro da faixa). Se nenhum chegou lá
 ainda, ele aponta o melhor score até agora (empate vai para o mais barato) e
@@ -304,7 +309,7 @@ Os doze comandos. `ACC` é `python -I .agents/skills/crew-chief/scripts/crew-chi
 ```text
 ACC models [--json]            # seus modelos declarados, com as notas deles
 ACC pick --kind code [--max-cost free|included|cheap|paid] [--json]
-ACC record --kind code --agent opencode --model <modelo> --cost free --outcome pass --score 85 --minutes 12 [--effort <e>] [--lane <trilha>] [--job "<título>"] [--note "<por quê>"]
+ACC record --kind code --agent opencode --model <modelo> --cost free --outcome pass --score 85 --minutes 12 [--effort <e>] [--lane <trilha>] [--job "<título>"] [--note "<por quê>"] [--project <nome>]
 ACC score [--kind code] [--project <nome>] [--json]
 ACC import /caminho/do/projeto     # notas guardadas pelo ACC 0.6 em docs/crew-chief/jobs
 ACC summary --job <slug> [--pr <url>] [--rc 1] [--logs <pasta>] [--spec <pasta>]  # uma linha sobre a rodada, antes de os logs sumirem

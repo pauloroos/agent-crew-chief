@@ -32,6 +32,10 @@ def _score_value(text: str) -> int:
     return value
 
 
+#: Below this a job is "wrong, broken or nothing" (pit-wall.md): never a pass.
+PASS_MIN = 40
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="crew-chief.py", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -49,7 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("--lane")
     record.add_argument("--job", help="the job title")
     record.add_argument("--note", help="one line on why this score")
-    record.add_argument("--project", help="default: this repository's name")
+    record.add_argument("--project", help="default: this repository's name; required outside a git repository")
 
     show = commands.add_parser("score", help="the scoreboard")
     show.add_argument("--kind", choices=ledger.KINDS)
@@ -144,6 +148,17 @@ def _match(rows: list[dict], entry: dict, kind: str | None = None) -> list[dict]
         and row.get("model") == entry["model"]
         and (entry.get("effort") is None or row.get("effort") == entry.get("effort"))
     ]
+
+
+def _warn_unlisted(agent: str, model: str) -> None:
+    """One line on stderr when there is a models.toml and the graded model is not in it (or is disabled there)."""
+    try:
+        declared, files = models.load()
+    except models.ModelsError:
+        return  # ACC models, pick and score report a broken file
+    if files and not any((m["agent"], m["model"]) == (agent, model) for m in declared):
+        print(f"warning: {agent}:{model} is not listed (or is disabled) in your models.toml; "
+              "the grade was recorded", file=sys.stderr)
 
 
 def _untried(kind: str, entry: dict) -> dict:
@@ -398,8 +413,17 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     if args.command == "record":
+        if args.outcome == "pass" and args.score < PASS_MIN:
+            print(f"not recorded: a pass with score {args.score}. Scores go from 0 to 100 (8 out of 10 is 80) and "
+                  f"below {PASS_MIN} is wrong, broken or nothing: fix --score or use --outcome fail", file=sys.stderr)
+            return 2
+        project = args.project or models.git_name()
+        if not project:
+            print("not recorded: this folder is not in a git repository, so name the project with --project <name>",
+                  file=sys.stderr)
+            return 2
         entry = ledger.append({
-            "project": args.project or _project_name(),
+            "project": project,
             "kind": args.kind,
             "agent": args.agent,
             "model": ledger.clean_model(args.agent, args.model),
@@ -414,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
             "machine": ledger.machine(),
         })
         print(f"recorded {score.executor(entry)} {args.kind} {args.outcome} {args.score}")
+        _warn_unlisted(args.agent, ledger.clean_model(args.agent, args.model))
         return 0
 
     if args.command == "score":

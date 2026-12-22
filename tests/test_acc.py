@@ -142,6 +142,61 @@ def test_cli_record_refuses_a_score_out_of_range(capsys):
     assert ledger.read() == []
 
 
+def _record(*extra: str, model: str = "x/y") -> int:
+    return main(["record", "--kind", "code", "--agent", "opencode", "--model", model, *extra])
+
+
+def test_record_refuses_a_pass_below_40(capsys):
+    # a grade on a 0 to 10 scale (8 for 80) went in without a word and pulled the model's mean down
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "8") == 2
+    captured = capsys.readouterr()
+    assert "0 to 100" in captured.err and captured.out == ""
+    assert not ledger.ledger_path().exists()
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "39") == 2
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "40") == 0
+    assert _record("--project", "shop", "--outcome", "fail", "--score", "8") == 0
+    assert [(e["outcome"], e["score"]) for e in ledger.read()] == [("pass", 40), ("fail", 8)]
+
+
+def test_record_outside_git_asks_for_the_project(tmp_path: Path, monkeypatch, capsys):
+    # the folder's name used to become the project
+    monkeypatch.chdir(tmp_path)
+    assert _record("--outcome", "pass", "--score", "80") == 2
+    assert "--project" in capsys.readouterr().err
+    assert not ledger.ledger_path().exists()
+    assert _record("--outcome", "pass", "--score", "80", "--project", "shop") == 0
+    assert [e["project"] for e in ledger.read()] == ["shop"]
+
+
+def test_record_inside_git_takes_the_repository_name(tmp_path: Path, monkeypatch):
+    import subprocess
+
+    repo = tmp_path / "shop"
+    (repo / "src").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    monkeypatch.chdir(repo / "src")
+    assert _record("--outcome", "pass", "--score", "80") == 0
+    assert [e["project"] for e in ledger.read()] == ["shop"]
+
+
+def test_record_warns_about_a_model_that_is_not_listed(ledger_home: Path, tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    grade = ("--project", "shop", "--outcome", "pass", "--score", "80")
+    assert _record(*grade) == 0
+    assert capsys.readouterr().err == ""  # no models.toml, nothing to compare with
+    (ledger_home / "models.toml").write_text(
+        '[[model]]\nagent = "opencode"\nmodel = "x/listed"\ncost = "free"\neffort = "high"\n'
+        '[[model]]\nagent = "opencode"\nmodel = "x/off"\ncost = "free"\nenabled = false\n', encoding="utf-8")
+    for model in ("x/y", "x/off"):
+        assert _record(*grade, model=model) == 0
+        captured = capsys.readouterr()
+        assert f"recorded opencode:{model}" in captured.out
+        assert f"opencode:{model}" in captured.err and len(captured.err.splitlines()) == 1
+    assert _record(*grade, model="opencode:x/listed") == 0
+    assert capsys.readouterr().err == ""
+    assert len(ledger.ledger_path().read_text(encoding="utf-8").splitlines()) == 4
+
+
 def test_cli_import(tmp_path: Path, capsys):
     assert main(["import", str(_v06_project(tmp_path))]) == 0
     assert "imported 2 grades from shop" in capsys.readouterr().out
@@ -229,7 +284,7 @@ def test_coordinate_is_a_kind(capsys):
 def test_record_drops_a_repeated_agent_prefix(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["record", "--kind", "code", "--agent", "opencode", "--model", "opencode:opencode:opencode-go/x",
-                 "--outcome", "pass", "--score", "80"]) == 0
+                 "--outcome", "pass", "--score", "80", "--project", "shop"]) == 0
     assert ledger.read()[-1]["model"] == "opencode-go/x"
     assert "recorded opencode:opencode-go/x" in capsys.readouterr().out
 
