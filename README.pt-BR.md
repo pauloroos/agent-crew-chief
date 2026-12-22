@@ -344,13 +344,13 @@ Você precisa de Python 3.11+, git e pelo menos um CLI de agente (`claude`,
 Windows, digite `python` onde os comandos abaixo dizem `python3`.
 
 ```bash
-git clone --branch v0.18.0 https://github.com/pauloroos/agent-crew-chief
+git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief
 python3 agent-crew-chief/install.py /caminho/do/projeto
 ```
 
-Sem git? Baixe `agent-crew-chief-v0.18.0.zip` das
-[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.18.0),
-descompacte e rode `python install.py /caminho/do/projeto` na pasta descompactada.
+Sem git? Baixe `agent-crew-chief-v0.19.0.zip` das
+[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.19.0),
+descompacte e rode `python3 install.py /caminho/do/projeto` na pasta descompactada.
 
 O `install.py` copia a skill e o kit para `.claude/skills/`, `.agents/skills/`
 e `.gemini/skills/`, e põe um trecho curto entre
@@ -378,7 +378,7 @@ Depois é só dizer ao seu agente "ACC, faz X".
 
 ```bash
 git -C agent-crew-chief fetch --tags
-git -C agent-crew-chief checkout v0.18.0
+git -C agent-crew-chief checkout v0.19.0
 python3 agent-crew-chief/install.py /caminho/do/projeto
 ```
 

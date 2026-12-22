@@ -339,13 +339,13 @@ You need Python 3.11+, git, and at least one agent CLI (`claude`, `codex` or
 the commands below say `python3`.
 
 ```bash
-git clone --branch v0.18.0 https://github.com/pauloroos/agent-crew-chief
+git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief
 python3 agent-crew-chief/install.py /path/to/project
 ```
 
-No git? Download `agent-crew-chief-v0.18.0.zip` from the
-[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.18.0),
-unzip it and run `python install.py /path/to/project` from the unzipped folder.
+No git? Download `agent-crew-chief-v0.19.0.zip` from the
+[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.19.0),
+unzip it and run `python3 install.py /path/to/project` from the unzipped folder.
 
 `install.py` copies the skill and the kit into `.claude/skills/`,
 `.agents/skills/` and `.gemini/skills/`, and adds a short snippet between
@@ -374,7 +374,7 @@ Then tell your agent "ACC, do X".
 
 ```bash
 git -C agent-crew-chief fetch --tags
-git -C agent-crew-chief checkout v0.18.0
+git -C agent-crew-chief checkout v0.19.0
 python3 agent-crew-chief/install.py /path/to/project
 ```
 

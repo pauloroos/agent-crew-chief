@@ -8,24 +8,29 @@ Versions up to 0.4.4 were developed in the repository now archived as
 [`agent-crew-chief-legacy`](https://github.com/pauloroos/agent-crew-chief-legacy),
 which keeps their full history, releases and changelog.
 
-## [Unreleased]
+## [0.19.0] - 2026-12-22
 
+### Changed
 - Dispatch drivers directly in up to four independent lanes. Ready Plane cards with scope and acceptance criteria skip approval. Serialize coupled work, limit corrections and model changes, and require one independent reviewer only at high risk. Verify dispatch termination and exclusive ownership before cleanup.
 - Breaking change for crew launches: configure machine-local `chief.toml` and a trusted route probe. Pin the verified chief at startup and resume, preserving the session and backing off with one alert when unavailable.
 - Enforce empty model lists, exclusions and the tighter cost ceiling. `pick --json` returns 1 without a candidate. `models --json` also works without a file.
 - `ACC record` refuses a `pass` with a score below 40, almost always a grade on a 0 to 10 scale that would sink the model's mean, and says the scale is 0 to 100.
 - `ACC record` outside a git repository asks for `--project` instead of filing the grade under the folder's name. Inside a repository nothing changes.
 - `ACC record` warns, in one line on stderr, when there is a `models.toml` and the graded model is not in it or is disabled there. The grade is recorded.
+
+### Fixed
 - Security: `ACC smoke` no longer lets a branch or folder name run a command. Git accepts names such as `x;cmd`, and `{repo}` and `{branch}` go into the `preview` and `preview_teardown` shell commands. A name with anything but unaccented letters, digits and `. _ / + @ -`, or starting with `-`, now fails the preview stage and neither command runs.
 - One strange line in the ledger (a loose number, a byte that is not UTF-8) no longer breaks `score`, `pick`, `models`, `summary` and `sync`. It is skipped, a line on stderr says how many were, and nothing is removed from the file.
 - `ACC summary` also skips a line that is not UTF-8 in this machine's `jobs/<machine>/<YYYY-MM>.jsonl` instead of stopping. The line stays in the file.
-- Docs: only `ACC launch --crew` verifies the chief against `chief.toml`, and its script does it. A chief opened by a person or a chat has no such step: whoever opened it chose the model.
-- Docs: the `ACC` command is `python3 -I` (`python -I` on Windows), in the project's or the machine's skill folder, and the bash blocks of the README and the tutorial use `python3` too. The full command list is in the README, no longer required in `SKILL.md`.
-- Docs: dispatch in Orca mode is written the way it works. The driver brief goes in a file (`--spec-file`), Orca creates the Run itself, a lane is a child worktree only when the chief runs in a worktree of the project, and tab titles are optional. New: a lane on another machine whose Orca is paired (`--environment`, `--on`, `--no-parent`). A launched round creates the worktree and the brief the same way, and only starts and waits for the driver differently; the warning about OpenCode workers is for it only.
-- Docs: the chief runs `ACC summary` only after a launched run or one that left a logs folder. In any other run it wrote zero minutes and no models. The tutorial runs `ACC sync` when the skill does: at the start of a request and at the end.
-- Docs: `SKILL.md` is about a quarter shorter. The spec stage, the mode without Orca and the launcher moved to `spec-first.md`, `without-orca.md` and `launcher.md`, installed next to it, and step 0 says which sign in the request or the machine opens each one.
-- Docs: the README says how `pick` really chooses (a draw inside the cheapest proven tier, then a declared model not tried yet, then the best score), counts fourteen commands, and says a smoke route must answer below 400, or 401/403.
-- Docs: the cleanup in Orca mode deletes the merged lane branches too (`orca worktree rm --delete-branch`). Without the option Orca keeps them.
+
+### Docs
+- Only `ACC launch --crew` verifies the chief against `chief.toml`, and its script does it. A chief opened by a person or a chat has no such step: whoever opened it chose the model.
+- The `ACC` command is `python3 -I` (`python -I` on Windows), in the project's or the machine's skill folder, and the bash blocks of the README and the tutorial use `python3` too. The full command list is in the README, no longer required in `SKILL.md`.
+- Dispatch in Orca mode is written the way it works. The driver brief goes in a file (`--spec-file`), Orca creates the Run itself, a lane is a child worktree only when the chief runs in a worktree of the project, and tab titles are optional. New: a lane on another machine whose Orca is paired (`--environment`, `--on`, `--no-parent`). A launched round creates the worktree and the brief the same way, and only starts and waits for the driver differently; the warning about OpenCode workers is for it only.
+- The chief runs `ACC summary` only after a launched run or one that left a logs folder. In any other run it wrote zero minutes and no models. The tutorial runs `ACC sync` when the skill does: at the start of a request and at the end.
+- `SKILL.md` is about a quarter shorter. The spec stage, the mode without Orca and the launcher moved to `spec-first.md`, `without-orca.md` and `launcher.md`, installed next to it, and step 0 says which sign in the request or the machine opens each one.
+- The README says how `pick` really chooses (a draw inside the cheapest proven tier, then a declared model not tried yet, then the best score), counts fourteen commands, and says a smoke route must answer below 400, or 401/403.
+- The cleanup in Orca mode deletes the merged lane branches too (`orca worktree rm --delete-branch`). Without the option Orca keeps them.
 
 ## [0.18.0] - 2026-11-22
 
