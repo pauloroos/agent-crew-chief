@@ -61,7 +61,7 @@ skills too.
 ```bash
 python ~/acc/install.py .
 git add . && git commit -m "Install ACC 0.13.0"
-alias ACC='python -I .agents/skills/crew-chief/scripts/crew-chief.py'
+alias ACC='python3 -I .agents/skills/crew-chief/scripts/crew-chief.py'
 ACC score --kind code
 ```
 
@@ -87,11 +87,12 @@ Without a remote, the run stops at the merged local branch. Both are fine.
 
 ## 3. Open the crew chief
 
-Before opening the chief, configure [chief.toml](../README.md#authorize-the-chief)
-and verify that the host pins an authorized strong model without fallback on every
-start and resume. With `ACC launch --crew`, try returning `[]` from the probe in
-a sandbox. Expect one alert and `<id>.retry.json`, with no agent call until a
-verified route returns. The chief dispatches drivers directly.
+Here you open the chief yourself, so you choose its model: pick a strong one in
+your CLI. The chief dispatches drivers directly.
+
+Only `ACC launch --crew` needs [chief.toml](../README.md#authorize-the-chief). To see
+that check work, try returning `[]` from the probe in a sandbox. Expect one alert and
+`<id>.retry.json`, with no agent call until a verified route returns.
 
 - **Orca mode:** add `~/scratch/hello-crew` to Orca and open a terminal of the
   project in Orca. `orca status --json` there should show Orca running.

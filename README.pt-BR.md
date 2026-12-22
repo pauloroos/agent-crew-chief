@@ -84,8 +84,9 @@ No início e a cada retomada, o ACC verifica a rota e passa o ID concreto.
 Se a verificação falhar, inclusive por falta de configuração, o launcher mantém
 o pedido e a sessão, registra um aviso por indisponibilidade e grava o horário
 Unix da próxima tentativa em `<id>.retry.json`. Enquanto estiver ativo, tenta de
-novo em 60 segundos e dobra o intervalo até 15 minutos. Em uso interativo, o
-hospedeiro precisa aplicar a mesma política antes de chamar o ACC.
+novo em 60 segundos e dobra o intervalo até 15 minutos. Isso vale
+só para `ACC launch --crew`: quando você mesmo abre o chefe, num terminal ou num
+chat, o modelo foi escolha sua e nada é conferido.
 
 ## Dois modos
 
@@ -304,8 +305,10 @@ Conduzindo uma execução:
 - **Limitar custo:** diga "só modelos grátis" ou "nada acima de included"; o
   chefe de equipe passa `--max-cost free|included|cheap|paid` para o `ACC pick`.
 
-Os doze comandos. `ACC` é `python -I .agents/skills/crew-chief/scripts/crew-chief.py`
-(ou `.claude/skills/...`) num projeto com a skill instalada:
+Os doze comandos. `ACC` é `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+(ou `.claude/skills/...`) num projeto com a skill instalada, e o mesmo caminho
+dentro de `~/` quando ela está instalada na máquina toda. No Windows é
+`python -I`:
 
 ```text
 ACC models [--json]            # seus modelos declarados, com as notas deles

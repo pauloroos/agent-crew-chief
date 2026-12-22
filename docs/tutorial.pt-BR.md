@@ -62,7 +62,7 @@ ter as skills também.
 ```bash
 python ~/acc/install.py .
 git add . && git commit -m "Install ACC 0.13.0"
-alias ACC='python -I .agents/skills/crew-chief/scripts/crew-chief.py'
+alias ACC='python3 -I .agents/skills/crew-chief/scripts/crew-chief.py'
 ACC score --kind code
 ```
 
@@ -90,11 +90,12 @@ servem.
 
 ## 3. Abra o chefe de equipe
 
-Antes de abrir o chefe, configure [chief.toml](../README.pt-BR.md#autorize-o-chefe)
-e confira se o hospedeiro fixa um modelo forte autorizado sem fallback no início
-e em toda retomada. Com `ACC launch --crew`, simule o retorno `[]` do verificador
-em ambiente de teste. Espere um aviso e `<id>.retry.json`, sem chamada ao agente
-até voltar uma rota verificada. O chefe despacha pilotos diretamente.
+Aqui você mesmo abre o chefe, então o modelo é escolha sua: use um forte no seu
+CLI. O chefe despacha pilotos diretamente.
+
+Só o `ACC launch --crew` precisa do [chief.toml](../README.pt-BR.md#autorize-o-chefe).
+Para ver essa conferência, simule o retorno `[]` do verificador em ambiente de teste.
+Espere um aviso e `<id>.retry.json`, sem chamada ao agente até voltar uma rota verificada.
 
 - **Modo Orca:** adicione `~/scratch/hello-crew` ao Orca e abra um terminal do
   projeto no Orca. Ali, `orca status --json` deve mostrar o Orca rodando.

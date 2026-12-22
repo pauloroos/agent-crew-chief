@@ -4,13 +4,13 @@ The crew chief runs each lane directly unless an engineer was explicitly request
 
 ## Chief verification
 
-At start and every resume the host must verify an exact effective model from the
-machine owner's `chief.toml` list. The launcher asks the configured probe for
-the named combo and agent, then pins a verified non-free ID without fallback.
-Outside the launcher the host must enforce the same check before invoking the skill.
-If verification fails, preserve the brief and session, write the next retry time
-(`<id>.retry.json`), alert once and retry after 60 seconds, doubling to 15 minutes.
-Never send the request to a default model or an opaque combo.
+For `ACC launch --crew` only. The launcher's script does all of it, at start and
+at every resume; the chief has no step to follow. It asks the probe configured in
+the machine owner's `chief.toml` for the named combo and agent, then pins a
+verified non-free ID from the owner's list, without fallback. If verification
+fails it keeps the brief and session, writes the next retry time
+(`<id>.retry.json`), alerts once and retries after 60 seconds, doubling to 15
+minutes. It never sends the request to a default model or an opaque combo.
 
 ## Stint
 

@@ -82,7 +82,8 @@ At startup and each resume ACC verifies the route and passes the concrete ID.
 If verification fails, including missing configuration, the launcher keeps the
 brief and session, logs one alert per outage and writes the next Unix retry time
 to `<id>.retry.json`. It retries while running after 60 seconds, doubling up to
-15 minutes. Interactive hosts must enforce the same policy before invoking ACC.
+15 minutes. This is for `ACC launch --crew` only: when you open the crew chief
+yourself, in a terminal or a chat, you chose its model and nothing is checked.
 
 ## Two modes
 
@@ -298,8 +299,10 @@ Steering a run:
 - **Limit cost:** say "free models only" or "nothing above included"; the
   crew chief passes `--max-cost free|included|cheap|paid` to `ACC pick`.
 
-The twelve commands. `ACC` is `python -I .agents/skills/crew-chief/scripts/crew-chief.py`
-(or `.claude/skills/...`) in a project where the skill is installed:
+The twelve commands. `ACC` is `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+(or `.claude/skills/...`) in a project where the skill is installed, and the same
+path under `~/` when it is installed for the whole machine. On Windows it is
+`python -I`:
 
 ```text
 ACC models [--json]            # your declared models, with their scores

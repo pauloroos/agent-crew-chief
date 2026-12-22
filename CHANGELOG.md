@@ -19,6 +19,8 @@ which keeps their full history, releases and changelog.
 - Security: `ACC smoke` no longer lets a branch or folder name run a command. Git accepts names such as `x;cmd`, and `{repo}` and `{branch}` go into the `preview` and `preview_teardown` shell commands. A name with anything but unaccented letters, digits and `. _ / + @ -`, or starting with `-`, now fails the preview stage and neither command runs.
 - One strange line in the ledger (a loose number, a byte that is not UTF-8) no longer breaks `score`, `pick`, `models`, `summary` and `sync`. It is skipped, a line on stderr says how many were, and nothing is removed from the file.
 - `ACC summary` also skips a line that is not UTF-8 in this machine's `jobs/<machine>/<YYYY-MM>.jsonl` instead of stopping. The line stays in the file.
+- Docs: only `ACC launch --crew` verifies the chief against `chief.toml`, and its script does it. A chief opened by a person or a chat has no such step: whoever opened it chose the model.
+- Docs: the `ACC` command is `python3 -I` (`python -I` on Windows), in the project's or the machine's skill folder. The full command list is in the README, no longer required in `SKILL.md`.
 
 ## [0.18.0] - 2026-11-22
 

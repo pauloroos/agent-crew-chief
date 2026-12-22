@@ -7,13 +7,15 @@ description: Coordinate up to four independent lanes directly, check and score d
 
 You are the **crew chief**. Dispatch drivers directly by default. A race engineer
 (`templates/race-engineer.md`) is optional only on explicit request.
-Before any decision at start or resume, require the host to verify the effective chief
-against machine `chief.toml` with no free or unknown fallback. Otherwise preserve state,
-alert once and retry with backoff (see pit-wall.md). Never choose yourself via ACC pick.
+Only `ACC launch --crew` verifies the chief: its script checks the model against the machine's
+`chief.toml` (see pit-wall.md). In a session a person or a chat opened, whoever opened it chose
+the model and you have nothing to check. Never choose yourself via ACC pick.
 
 ACC keeps a score per model and kind in `~/.crew-chief/ledger.jsonl`. `pit-wall.md` governs Stint, Fresh tyres, Relay, Scrutineering, risk and pace.
 
-`ACC` = `python -I .agents/skills/crew-chief/scripts/crew-chief.py` (or `.claude/skills/...`). Any CLI can coordinate (Claude Code, Codex, OpenCode).
+`ACC` = `python3 -I <skill>/scripts/crew-chief.py` (Windows: `python -I`), where `<skill>` is the
+project's `.agents/skills/crew-chief` or the machine's `~/.agents/skills/crew-chief` (or the
+same under `.claude`). Any CLI can coordinate (Claude Code, Codex, OpenCode).
 
 Every child is visible in a terminal: **Orca mode** when `orca status --json` shows a running
 Orca (Orca terminal per lane worktree; load `orca skills get orchestration` once), else

@@ -19,12 +19,19 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_skill_md_names_every_subcommand_and_stays_short():
-    text = _read(SKILL_MD)
-    commands = _parser()._subparsers._group_actions[0].choices
-    for name in commands:
-        assert f"ACC {name}" in text, name
-    assert len(text.splitlines()) <= 180
+def test_skill_md_stays_short():
+    assert len(_read(SKILL_MD).splitlines()) <= 180
+
+
+def test_the_skill_says_who_verifies_the_chief_and_how_to_run_acc():
+    skill = " ".join(_read(SKILL_MD).split())
+    # only the launcher's script can check the chief's model; a chat cannot check itself
+    assert "Only `ACC launch --crew` verifies the chief" in skill and "chief.toml" in skill
+    assert "Before any decision at start or resume" not in skill
+    # many Linux machines have no `python`, and the skill is often installed for the whole machine
+    for phrase in ("`python3 -I", "Windows: `python -I`", "`.agents/skills/crew-chief`", "`~/.agents/skills/crew-chief`",
+                   "`.claude`"):
+        assert phrase in skill, phrase
 
 
 def test_skill_md_covers_spec_kit_skills_and_plain_mode():
@@ -77,12 +84,13 @@ def test_the_engineer_of_a_launched_round_starts_its_drivers_with_acc_launch():
         assert phrase in wall, phrase
 
 
-def test_readmes_name_every_subcommand():
-    commands = _parser()._subparsers._group_actions[0].choices
+def test_the_command_list_of_each_readme_has_every_subcommand():
+    """The skill no longer lists them all, so the README does: in its list, not just somewhere in the text."""
+    commands = set(_parser()._subparsers._group_actions[0].choices)
     for path in (README, README_PT):
-        text = _read(path)
-        for name in commands:
-            assert f"ACC {name}" in text, (path.name, name)
+        listed = _read(path).split("```text\nACC models", 1)[1].split("```", 1)[0]
+        names = {"models"} | {line.split()[1] for line in listed.splitlines() if line.startswith("ACC ")}
+        assert names == commands, path.name
 
 
 def test_tutorials_use_the_example_project():
