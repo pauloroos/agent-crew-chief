@@ -5,9 +5,10 @@ SKILL.md; Monitor in pit-wall.md says how to watch the driver.
 
 Per lane: `git worktree add ../<repo>-acc-<lane> -b <feature>-<lane>
 <feature>`. Name each child `acc-<slug>-<lane>[-<job>]-<role>` (or `...-<role>-<n>`; no
-`<job>` for the engineer). Write the job spec to `../<repo>-acc-logs/<name>.md` and start
-the driver in the background from inside the lane worktree with the prompt "Do the job in
-<its absolute path>" (a spec on the command line breaks on Windows). Log
+`<job>` for the engineer). Write the job spec, filled from
+`templates/driver.md`, to `../<repo>-acc-logs/<name>.md` and start the driver in the
+background from inside the lane worktree with the prompt "Do the job in <its absolute
+path>" (a spec on the command line breaks on Windows). Log
 `../<repo>-acc-logs/<name>.log`, PID in `../<repo>-acc-logs/<name>.pid`, never inside
 the worktree. Start and kill:
 

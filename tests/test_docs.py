@@ -177,6 +177,22 @@ def test_dispatch_in_orca_is_written_the_way_it_works():
     assert "In a chief session opened by a person or a chat, `worker-start --agent opencode` works" in " ".join(_read(LAUNCHER).split())
 
 
+def test_every_way_to_start_a_driver_keeps_the_worktree_and_the_brief():
+    """Launched round once replaced the whole of step 3, the only place that creates the lane worktree."""
+    for path in (SKILL_MD, LAUNCHER):
+        assert "only starting and waiting for the driver change" in " ".join(_read(path).split()), path.name
+    step = _read(SKILL_MD).split("## 3. Dispatch", 1)[1].split("\n## 4.", 1)[0]
+    for path, text in ((SKILL_MD, step), (WITHOUT_ORCA, _read(WITHOUT_ORCA))):
+        assert "`templates/driver.md`" in text and "worktree" in text, path.name
+    assert "as in step 3 of SKILL.md (without Orca, as in `without-orca.md`)" in " ".join(_read(LAUNCHER).split())
+
+
+def test_a_lane_on_another_machine_has_no_parent_and_cleanup_deletes_the_branch():
+    paired = _read(SKILL_MD.parent / "pit-wall.md").split("### Paired server", 1)[1].split("\n### ", 1)[0]
+    assert "`--no-parent`" in paired
+    assert "--delete-branch" in _read(SKILL_MD).split("## 6. Deliver", 1)[1]
+
+
 def test_summary_only_runs_when_it_has_something_to_say():
     skill = " ".join(_read(SKILL_MD).split())
     assert "Only when `CREW_CHIEF_JOB_ID` is set (a launched run) or `../<repo>-acc-logs/` exists" in skill

@@ -29,8 +29,9 @@ questions that change the result.
 - `without-orca.md`: `orca status --json` shows no running Orca, or the request says "without
   Orca", "sem Orca" or "background mode". It replaces steps 3-4 and the worktree removal of
   step 6. Otherwise you are in **Orca mode**: load `orca skills get orchestration` once.
-- `launcher.md`: `CREW_CHIEF_JOB_ID` is set (a launcher started you: Launched round there
-  replaces step 3), or the request names `ACC launch`, `ACC runs`, `ACC compare` or a race engineer.
+- `launcher.md`: `CREW_CHIEF_JOB_ID` is set (a launcher started you: only starting and waiting
+  for the driver change, see Launched round there), or the request names `ACC launch`,
+  `ACC runs`, `ACC compare` or a race engineer.
 
 ## 1. Plan lanes
 
@@ -60,12 +61,13 @@ Fill `templates/driver.md` per job, in a file outside the worktrees. Orca mode, 
 
 ```
 orca worktree create --name <slug>-<lane> --base-branch <feature> --branch <feature>-<lane> --setup skip --json
-orca orchestration worker-start --spec-file <brief file> --worktree <selector> --agent <agent> --model <model> --json
+orca orchestration worker-start --spec-file <brief file> --worktree <lane worktree> --agent <agent> --model <model> --json
 ```
 
 If you run in a worktree of this project, add `--parent-worktree active` to `worktree create`, so
-Orca shows the lane under yours; anywhere else add `--repo <selector> --no-parent`. `<selector>` is
-`id:<worktree id>` or `path:<path>` from its receipt. Agents Orca does not know, names and tab
+Orca shows the lane under yours; anywhere else add `--repo <repo> --no-parent`, with `<repo>` as
+`id:` or `path:` from `orca repo list`. `<lane worktree>` is `id:<worktree id>` or `path:<path>`
+from the `worktree create` receipt. Agents Orca does not know, names and tab
 titles: Orca mode in pit-wall.md. Lane on another machine: Paired server there.
 
 ## 4. Monitor
@@ -98,7 +100,7 @@ when the request has one). Only when `CREW_CHIEF_JOB_ID` is set (a launched run)
 `../<repo>-acc-logs/` exists, run `ACC summary --job <slug> --pr <url>` (`--rc 1` if not
 delivered) after the last grade and before cleanup: otherwise it has no times or models to write.
 Then confirm every dispatch ended and ownership is exclusive before cleanup. Orca `orca worktree rm --worktree
-branch:<feature>-<lane>`. Once nothing runs, remove `../<repo>-acc-logs/`. Report:
+branch:<feature>-<lane> --delete-branch` (it keeps a branch that was not merged). Once nothing runs, remove `../<repo>-acc-logs/`. Report:
 PR, each job with risk, pace, model, attempts, scrutineer scores, outcome, worker
 scores, anything open, `ACC score --kind <kinds used>`.
 

@@ -335,11 +335,12 @@ Kinds: `code`, `tests`, `refactor`, `design`, `docs`, `research`,
 ## Install
 
 You need Python 3.11+, git, and at least one agent CLI (`claude`, `codex` or
-`opencode`). [Orca](https://github.com/stablyai/orca) is optional.
+`opencode`). [Orca](https://github.com/stablyai/orca) is optional. On Windows, type `python` where
+the commands below say `python3`.
 
 ```bash
 git clone --branch v0.18.0 https://github.com/pauloroos/agent-crew-chief
-python agent-crew-chief/install.py /path/to/project
+python3 agent-crew-chief/install.py /path/to/project
 ```
 
 No git? Download `agent-crew-chief-v0.18.0.zip` from the
@@ -364,7 +365,7 @@ For every repository on the machine at once (into `~/.claude`, `~/.agents`,
 `~/.gemini`; same `--no-superpowers` / `--no-ponytail` flags, plus `--dry-run`):
 
 ```bash
-python -I agent-crew-chief/skill/crew-chief/scripts/install_machine_wide.py
+python3 -I agent-crew-chief/skill/crew-chief/scripts/install_machine_wide.py
 ```
 
 Then tell your agent "ACC, do X".
@@ -374,7 +375,7 @@ Then tell your agent "ACC, do X".
 ```bash
 git -C agent-crew-chief fetch --tags
 git -C agent-crew-chief checkout v0.18.0
-python agent-crew-chief/install.py /path/to/project
+python3 agent-crew-chief/install.py /path/to/project
 ```
 
 The installer replaces its own copies and its snippet; files that differ only

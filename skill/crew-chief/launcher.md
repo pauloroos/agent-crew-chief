@@ -10,6 +10,9 @@ runs folder): `ACC pick` and `ACC wait-children` read them.
 
 ## Launched round
 
+Create the lane worktree and write the brief as in step 3 of SKILL.md (without Orca, as in
+`without-orca.md`): only starting and waiting for the driver change.
+
 In a one-shot run the chief (or optional engineer) starts each driver and reviewer with
 `ACC launch --direct --agent <agent> --model <model> --title <standard name> --brief <file>` inside the
 lane worktree, and waits for it with `ACC runs <id>` in short checks (the state

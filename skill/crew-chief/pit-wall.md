@@ -101,7 +101,7 @@ path:<worktree> --title <standard name> --command "<driver command>" --json`.
 
 Titling the tab with the standard name is optional: `orca terminal rename
 --terminal <handle> --title <standard name> --json`, with the handle from the
-`worker-start` receipt, `worker-show` or `orca terminal list --worktree <selector>
+`worker-start` receipt, `worker-show` or `orca terminal list --worktree <lane worktree>
 --json`. A worker with no terminal handle has nothing to rename; follow it with
 `worker-read`.
 
@@ -119,10 +119,11 @@ ambiguous requests with request-show before retrying. Never duplicate a live wor
 
 A lane can run on another machine whose Orca is paired with this one (`orca
 environment list` shows them). Create its worktree there, by adding
-`--environment <server>` and a `--repo <selector>` of that server to `orca worktree
-create`, and start the driver from here with `worker-start --on <server>
---worktree <selector>`, the exact `id:` or `path:` of that worktree. `current`
-does not work with `--on`. The Run stays here: `check`, `worker-show` and
+`--environment <server>`, `--repo <repo>` (one of that server) and `--no-parent` to
+`orca worktree create`. Never `--parent-worktree active` here: Orca looks the parent
+up on that server, where yours does not exist. Start the driver from here with
+`worker-start --on <server> --worktree <lane worktree>`, the exact `id:` or `path:`
+of that worktree; `current` does not work with `--on`. The Run stays here: `check`, `worker-show` and
 `worker-read` need no extra option.
 
 That machine has its own clone. The base commit must exist there before the

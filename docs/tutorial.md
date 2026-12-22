@@ -25,7 +25,8 @@ spec.
 - Optional: [Orca](https://github.com/stablyai/orca) running, for Orca mode.
 - Optional: the GitHub CLI `gh`, already logged in, to see a real pull request.
 
-Commands are the same in bash and PowerShell unless two blocks are shown.
+Commands are the same in bash and PowerShell unless two blocks are shown. On a Linux
+or macOS without a `python` command, type `python3` wherever this page says `python`.
 
 ## 1. Make a scratch project
 
@@ -38,7 +39,7 @@ mkdir -p ~/scratch && cp -R ~/acc/examples/hello-crew ~/scratch/hello-crew
 cd ~/scratch/hello-crew
 git init -b main
 git add . && git commit -m "Start hello-crew"
-python -m pytest -q
+python3 -m pytest -q
 ```
 
 ```powershell
@@ -59,15 +60,15 @@ Install, then commit the installed files so every lane worktree gets the
 skills too.
 
 ```bash
-python ~/acc/install.py .
-git add . && git commit -m "Install ACC 0.13.0"
+python3 ~/acc/install.py .
+git add . && git commit -m "Install ACC"
 alias ACC='python3 -I .agents/skills/crew-chief/scripts/crew-chief.py'
 ACC score --kind code
 ```
 
 ```powershell
 python $HOME\acc\install.py .
-git add .; git commit -m "Install ACC 0.13.0"
+git add .; git commit -m "Install ACC"
 function ACC { python -I .agents/skills/crew-chief/scripts/crew-chief.py @args }
 ACC score --kind code
 ```
@@ -313,7 +314,7 @@ once:
 ACC sync --init git@github.com:<you>/crew-chief-ledger.git
 ```
 
-Then, at the start of a request and after `ACC summary`:
+Then, at the start of a request and at the end, after the last grade and any `ACC summary`:
 
 ```text
 ACC sync

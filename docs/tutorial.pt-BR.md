@@ -26,7 +26,8 @@ sem spec.
 - Opcional: o GitHub CLI `gh`, já logado, para ver um pull request de verdade.
 
 Os comandos são os mesmos no bash e no PowerShell, a não ser quando aparecem
-dois blocos.
+dois blocos. Num Linux ou macOS sem o comando `python`, digite `python3` onde esta
+página diz `python`.
 
 ## 1. Crie um projeto de rascunho
 
@@ -39,7 +40,7 @@ mkdir -p ~/scratch && cp -R ~/acc/examples/hello-crew ~/scratch/hello-crew
 cd ~/scratch/hello-crew
 git init -b main
 git add . && git commit -m "Start hello-crew"
-python -m pytest -q
+python3 -m pytest -q
 ```
 
 ```powershell
@@ -60,15 +61,15 @@ Instale e faça commit dos arquivos instalados, para todo worktree de trilha
 ter as skills também.
 
 ```bash
-python ~/acc/install.py .
-git add . && git commit -m "Install ACC 0.13.0"
+python3 ~/acc/install.py .
+git add . && git commit -m "Install ACC"
 alias ACC='python3 -I .agents/skills/crew-chief/scripts/crew-chief.py'
 ACC score --kind code
 ```
 
 ```powershell
 python $HOME\acc\install.py .
-git add .; git commit -m "Install ACC 0.13.0"
+git add .; git commit -m "Install ACC"
 function ACC { python -I .agents/skills/crew-chief/scripts/crew-chief.py @args }
 ACC score --kind code
 ```
@@ -318,7 +319,7 @@ máquina, uma vez só:
 ACC sync --init git@github.com:<voce>/crew-chief-ledger.git
 ```
 
-Depois, no início de um pedido e depois do `ACC summary`:
+Depois, no início de um pedido e no fim, depois da última nota e do `ACC summary`, se houver:
 
 ```text
 ACC sync
