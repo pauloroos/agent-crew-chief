@@ -11,6 +11,7 @@ import json
 import os
 import platform
 import re
+import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -104,21 +105,32 @@ def append(entry: dict) -> dict:
 
 
 def read() -> list[dict]:
+    """The grades, each once. A line that is not one (cut short, a loose number, not UTF-8) stays in the file and is
+    skipped, with a count on stderr."""
     path = ledger_path()
     if not path.is_file():
         return []
     entries = []
     seen = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
+    skipped = 0
+    for line in path.read_bytes().splitlines():
+        if not line.strip():
+            continue
         try:
-            entry = json.loads(line)
-        except json.JSONDecodeError:
-            continue  # a line cut short by a crash
+            entry = json.loads(line.decode("utf-8"))
+        except ValueError:  # not UTF-8, or not JSON (a line cut short by a crash)
+            entry = None
+        if not isinstance(entry, dict):
+            skipped += 1
+            continue
         key = entry_key(entry)
         if key in seen:
             continue
         seen.add(key)
         entries.append(entry)
+    if skipped:
+        print(f"warning: skipped {skipped} line{'s' if skipped > 1 else ''} that cannot be read as a grade in {path} "
+              "(still in the file)", file=sys.stderr)
     return entries
 
 

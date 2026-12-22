@@ -148,6 +148,12 @@ one project helps the pick in the next.
 - **cost**: the tier of the last job: `free`, `included` (a plan you already
   pay for), `cheap`, `paid`. A model with no recorded cost counts as the dearest.
 
+`ACC record` refuses two sure mistakes: a `pass` with a score below 40 (the
+scale is 0 to 100, so 8 out of 10 is 80) and, outside a git repository, a grade
+without `--project`. A model that is not in your `models.toml` is recorded, with
+a warning. Commands that read the ledger skip a line they cannot read as a
+grade and say how many on stderr; the line stays in the file.
+
 **How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, the
 cheapest tier wins (the higher score inside a tier). If none qualifies yet, it
 names the best score so far (a tie goes to the cheaper) and says "not proven
@@ -298,7 +304,7 @@ The twelve commands. `ACC` is `python -I .agents/skills/crew-chief/scripts/crew-
 ```text
 ACC models [--json]            # your declared models, with their scores
 ACC pick --kind code [--max-cost free|included|cheap|paid] [--json]
-ACC record --kind code --agent opencode --model <model> --cost free --outcome pass --score 85 --minutes 12 [--effort <e>] [--lane <lane>] [--job "<title>"] [--note "<why>"]
+ACC record --kind code --agent opencode --model <model> --cost free --outcome pass --score 85 --minutes 12 [--effort <e>] [--lane <lane>] [--job "<title>"] [--note "<why>"] [--project <name>]
 ACC score [--kind code] [--project <name>] [--json]
 ACC import /path/to/project     # grades kept by ACC 0.6 in docs/crew-chief/jobs
 ACC summary --job <slug> [--pr <url>] [--rc 1] [--logs <dir>] [--spec <folder>]  # one line about this run, before the logs go
@@ -399,7 +405,9 @@ widths = [390, 1440]
 ```
 
 The local stage always runs; the preview stage (a real environment the project deploys) runs when `preview` is
-set. Screens use a Chromium-family browser's `--headless --screenshot` (`CREW_CHIEF_BROWSER`, else one found);
+set. `{repo}` and `{branch}` go into a shell command, so a folder or branch name with anything but unaccented
+letters, digits and `. _ / + @ -`, or starting with `-`, fails that stage and no preview command runs.
+Screens use a Chromium-family browser's `--headless --screenshot` (`CREW_CHIEF_BROWSER`, else one found);
 without one they are skipped, not failed. The report (`smoke.html` with prototype and app side by side,
 `smoke.json`) goes to the runs folder. No `smoke.toml`: exit 0 and "not configured".
 

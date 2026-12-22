@@ -186,6 +186,22 @@ def test_sync_rerun_is_idempotent(tmp_path: Path, monkeypatch, capsys):
     assert (home_a / "ledger.jsonl").read_bytes() == before
 
 
+def test_sync_keeps_the_lines_the_reader_skips(tmp_path: Path, monkeypatch, capsys):
+    url = _remote(tmp_path)
+    home = _switch_home(tmp_path, monkeypatch, "a")
+    _home_with_grades(home, 80, 70, 60)
+    with (home / "ledger.jsonl").open("ab") as handle:
+        handle.write(b'42\n{"kind": "code", "note": "caf\xe9"}\n')
+    before = (home / "ledger.jsonl").read_bytes()
+    for command in (["sync", "--init", url], ["sync"]):
+        assert main(command) == 0
+        captured = capsys.readouterr()
+        assert captured.out == "synced 3 grades\n" and "skipped 2 lines" in captured.err
+        assert (home / "ledger.jsonl").read_bytes() == before
+    pushed = subprocess.run(["git", "--git-dir", url, "show", "main:ledger.jsonl"], capture_output=True, check=True)
+    assert pushed.stdout == before
+
+
 def test_sync_broken_remote_exits_1_and_keeps_grades(tmp_path: Path, monkeypatch, capsys):
     url = _remote(tmp_path)
     home_a = _switch_home(tmp_path, monkeypatch, "a")

@@ -38,8 +38,9 @@ process ended):
    job's check yourself. Do not trust the driver's summary; the exit code
    does not decide the outcome, the commits and the check do.
 2. Score it 0-100: 90+ done and clean; 70-89 done with small fixes; 40-69
-   partly done or needed real fixes; below 40 wrong, broken or nothing. Score
-   what it delivered, even when you fix it afterwards.
+   partly done or needed real fixes; below 40 wrong, broken or nothing, never
+   a pass (`ACC record` refuses it). Score what it delivered, even when you fix
+   it afterwards.
 3. Record it, always, pass or fail (`ACC record`, see the brief).
 4. Pass (and Scrutineering passed, when it applies): the lane's next job
    starts in the same worktree. Fail: Relay.

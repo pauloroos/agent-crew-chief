@@ -142,6 +142,117 @@ def test_cli_record_refuses_a_score_out_of_range(capsys):
     assert ledger.read() == []
 
 
+def _record(*extra: str, model: str = "x/y") -> int:
+    return main(["record", "--kind", "code", "--agent", "opencode", "--model", model, *extra])
+
+
+def test_record_refuses_a_pass_below_40(capsys):
+    # a grade on a 0 to 10 scale (8 for 80) went in without a word and pulled the model's mean down
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "8") == 2
+    captured = capsys.readouterr()
+    assert "0 to 100" in captured.err and captured.out == ""
+    assert not ledger.ledger_path().exists()
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "39") == 2
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "40") == 0
+    assert _record("--project", "shop", "--outcome", "fail", "--score", "8") == 0
+    assert [(e["outcome"], e["score"]) for e in ledger.read()] == [("pass", 40), ("fail", 8)]
+
+
+def test_record_outside_git_asks_for_the_project(tmp_path: Path, monkeypatch, capsys):
+    # the folder's name used to become the project
+    monkeypatch.chdir(tmp_path)
+    assert _record("--outcome", "pass", "--score", "80") == 2
+    assert "--project" in capsys.readouterr().err
+    assert not ledger.ledger_path().exists()
+    assert _record("--outcome", "pass", "--score", "80", "--project", "shop") == 0
+    assert [e["project"] for e in ledger.read()] == ["shop"]
+
+
+def test_record_inside_git_takes_the_repository_name(tmp_path: Path, monkeypatch):
+    import subprocess
+
+    repo = tmp_path / "shop"
+    (repo / "src").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    monkeypatch.chdir(repo / "src")
+    assert _record("--outcome", "pass", "--score", "80") == 0
+    assert [e["project"] for e in ledger.read()] == ["shop"]
+
+
+def test_record_warns_about_a_model_that_is_not_listed(ledger_home: Path, tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    grade = ("--project", "shop", "--outcome", "pass", "--score", "80")
+    assert _record(*grade) == 0
+    assert capsys.readouterr().err == ""  # no models.toml, nothing to compare with
+    (ledger_home / "models.toml").write_text(
+        '[[model]]\nagent = "opencode"\nmodel = "x/listed"\ncost = "free"\neffort = "high"\n'
+        '[[model]]\nagent = "opencode"\nmodel = "x/off"\ncost = "free"\nenabled = false\n', encoding="utf-8")
+    for model in ("x/y", "x/off"):
+        assert _record(*grade, model=model) == 0
+        captured = capsys.readouterr()
+        assert f"recorded opencode:{model}" in captured.out
+        assert f"opencode:{model}" in captured.err and len(captured.err.splitlines()) == 1
+    assert _record(*grade, model="opencode:x/listed") == 0
+    assert capsys.readouterr().err == ""
+    assert len(ledger.ledger_path().read_text(encoding="utf-8").splitlines()) == 4
+
+
+def _ledger_with_two_bad_lines(*models: str) -> bytes:
+    """Three good grades, a line that is not an object and one that is not UTF-8; returns the file's bytes."""
+    for value, model in zip((90, 80, 70), models or ("m", "m", "m")):
+        ledger.append({"kind": "code", "agent": "opencode", "model": model, "cost": "free", "outcome": "pass",
+                       "score": value, "project": "shop"})
+    with ledger.ledger_path().open("ab") as handle:
+        handle.write(b'42\n{"kind": "code", "note": "caf\xe9"}\n')
+    return ledger.ledger_path().read_bytes()
+
+
+def test_a_strange_line_is_skipped_with_a_warning_and_kept_in_the_file(tmp_path: Path, monkeypatch, capsys):
+    # a number left by a hand edit, or one byte that is not UTF-8, used to break score, pick and summary
+    monkeypatch.chdir(tmp_path)
+    before = _ledger_with_two_bad_lines()
+    for command in (["score", "--json"], ["pick", "--kind", "code", "--json"]):
+        assert main(command) == 0, command
+        captured = capsys.readouterr()
+        assert len(captured.err.splitlines()) == 1 and "skipped 2 lines" in captured.err, command
+        if command[0] == "score":
+            assert [r["n"] for r in json.loads(captured.out)] == [3]
+        else:
+            assert json.loads(captured.out)["pick"]["n"] == 3
+        assert ledger.ledger_path().read_bytes() == before
+    assert _record("--project", "shop", "--outcome", "pass", "--score", "60") == 0
+    after = ledger.ledger_path().read_bytes()
+    assert after.startswith(before) and len(after.splitlines()) == 6
+    assert [e["score"] for e in ledger.read()] == [90, 80, 70, 60]
+
+
+def test_summary_counts_the_grades_around_strange_lines(ledger_home: Path, monkeypatch, capsys):
+    monkeypatch.setenv("CREW_CHIEF_JOB_ID", "20261101-000000-abc123")  # the run started before the grades
+    before = _ledger_with_two_bad_lines("a", "b", "c")
+    assert main(["summary", "--job", "x", "--project", "shop"]) == 0
+    assert "skipped 2 lines" in capsys.readouterr().err
+    (written,) = (ledger_home / "jobs").glob("*/*.jsonl")
+    assert json.loads(written.read_text(encoding="utf-8"))["modelos_usados"] == ["opencode:a", "opencode:b", "opencode:c"]
+    assert ledger.ledger_path().read_bytes() == before
+
+
+def test_pick_warns_once_when_every_model_is_benched(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CREW_CHIEF_JOB_DIR", str(tmp_path / "jobs"))
+    _ledger_with_two_bad_lines()
+    _failed_run(tmp_path / "jobs", "r1", "m", "Error: Model unavailable: x\n")
+    assert main(["pick", "--kind", "code"]) == 0
+    assert len(capsys.readouterr().err.splitlines()) == 1
+
+
+def test_blank_lines_are_not_reported(capsys):
+    ledger.append({"kind": "code", "agent": "a", "model": "m", "score": 80})
+    with ledger.ledger_path().open("ab") as handle:
+        handle.write(b"\n  \n")
+    assert len(ledger.read()) == 1
+    assert capsys.readouterr().err == ""
+
+
 def test_cli_import(tmp_path: Path, capsys):
     assert main(["import", str(_v06_project(tmp_path))]) == 0
     assert "imported 2 grades from shop" in capsys.readouterr().out
@@ -229,7 +340,7 @@ def test_coordinate_is_a_kind(capsys):
 def test_record_drops_a_repeated_agent_prefix(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["record", "--kind", "code", "--agent", "opencode", "--model", "opencode:opencode:opencode-go/x",
-                 "--outcome", "pass", "--score", "80"]) == 0
+                 "--outcome", "pass", "--score", "80", "--project", "shop"]) == 0
     assert ledger.read()[-1]["model"] == "opencode-go/x"
     assert "recorded opencode:opencode-go/x" in capsys.readouterr().out
 
