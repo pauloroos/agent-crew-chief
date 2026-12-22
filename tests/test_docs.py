@@ -62,7 +62,7 @@ def test_skill_md_says_when_to_open_each_file_that_left_it():
 
 
 def test_version_is_current_and_changelog_has_its_section():
-    assert __version__ == "0.18.0"
+    assert __version__ == "0.19.0"
     text = _read(CHANGELOG)
     current_section = text.split(f"## [{__version__}]", 1)[1].split("\n## [", 1)[0]
     assert current_section.strip()
