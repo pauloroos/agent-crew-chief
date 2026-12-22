@@ -16,6 +16,7 @@ which keeps their full history, releases and changelog.
 - `ACC record` refuses a `pass` with a score below 40, almost always a grade on a 0 to 10 scale that would sink the model's mean, and says the scale is 0 to 100.
 - `ACC record` outside a git repository asks for `--project` instead of filing the grade under the folder's name. Inside a repository nothing changes.
 - `ACC record` warns, in one line on stderr, when there is a `models.toml` and the graded model is not in it or is disabled there. The grade is recorded.
+- Security: `ACC smoke` no longer lets a branch or folder name run a command. Git accepts names such as `x;cmd`, and `{repo}` and `{branch}` go into the `preview` and `preview_teardown` shell commands. A name with anything but unaccented letters, digits and `. _ / + @ -`, or starting with `-`, now fails the preview stage and neither command runs.
 
 ## [0.18.0] - 2026-11-22
 

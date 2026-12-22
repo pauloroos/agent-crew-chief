@@ -404,7 +404,9 @@ widths = [390, 1440]
 ```
 
 The local stage always runs; the preview stage (a real environment the project deploys) runs when `preview` is
-set. Screens use a Chromium-family browser's `--headless --screenshot` (`CREW_CHIEF_BROWSER`, else one found);
+set. `{repo}` and `{branch}` go into a shell command, so a folder or branch name with anything but unaccented
+letters, digits and `. _ / + @ -`, or starting with `-`, fails that stage and no preview command runs.
+Screens use a Chromium-family browser's `--headless --screenshot` (`CREW_CHIEF_BROWSER`, else one found);
 without one they are skipped, not failed. The report (`smoke.html` with prototype and app side by side,
 `smoke.json`) goes to the runs folder. No `smoke.toml`: exit 0 and "not configured".
 

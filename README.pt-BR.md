@@ -395,9 +395,10 @@ arquivo `VERSION` de cada um):
 faltando, rota que a tela chama e não existe ou tela quebrada aparecem antes da mescla. O projeto diz como em
 `.crew-chief/smoke.toml` (formato no README em inglês: `start` com `{port}`, `ready`, `env`, `routes`, `[[screen]]`
 com `path`, `prototype` e `widths`, e o `preview` opcional, que publica a branch num ambiente real e imprime a URL
-por último). A etapa local roda sempre; a de preview, quando há `preview`. Sem navegador da família Chromium as telas
-são puladas, não reprovadas. Relatório (`smoke.html` lado a lado e `smoke.json`) na pasta das rodadas. Sem
-`smoke.toml`: sai 0 e avisa "não configurado".
+por último). A etapa local roda sempre; a de preview, quando há `preview`. O nome da pasta e o da branch entram num
+comando de shell: com algo além de letras sem acento, números e `. _ / + @ -`, ou começando com `-`, essa etapa
+reprova e nenhum comando de preview roda. Sem navegador da família Chromium as telas são puladas, não reprovadas.
+Relatório (`smoke.html` lado a lado e `smoke.json`) na pasta das rodadas. Sem `smoke.toml`: sai 0 e avisa "não configurado".
 
 ## Licença
 

@@ -45,6 +45,9 @@ from pathlib import Path
 CONFIG = Path(".crew-chief") / "smoke.toml"
 KEYS = {"start", "ready", "ready_timeout", "env", "routes", "screen", "preview", "preview_teardown",
         "preview_headers", "preview_timeout"}
+#: What {repo} and {branch} must not contain: the preview commands run in a shell, often in a second one over ssh,
+#: so quoting them here would not be enough.
+UNSAFE_NAME = re.compile(r"^-|[^A-Za-z0-9._/+@-]")
 
 
 class SmokeError(Exception):
@@ -239,6 +242,11 @@ def preview(repo: Path, cfg: dict, branch: str) -> dict:
     """Run the project's preview command, call the routes on the URL it prints, tear it down."""
     subst = lambda c: c.replace("{repo}", repo.name).replace("{branch}", branch)  # noqa: E731
     result = {"stage": "preview", "routes": [], "ok": False}
+    for what, name in (("branch", branch), ("repository folder", repo.name)):
+        if UNSAFE_NAME.search(name):
+            result["error"] = (f"unsafe name {name!r}: the {what} may only have letters, digits and . _ / + @ - and "
+                               "not start with -; no preview command was run")
+            return result
     headers, missing = _expand(cfg.get("preview_headers"))
     if missing:
         result["error"] = f"preview_headers need {', '.join(missing)} in the environment"

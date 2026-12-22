@@ -113,6 +113,43 @@ def test_preview_stage_calls_the_routes_on_the_url_with_headers_and_tears_down(t
     assert "- preview:" not in smoke.run(repo, tmp_path / "out2", "feature/y", with_preview=False)[1]
 
 
+def _touch(name: Path) -> str:
+    return f'{PY} -c "open(r\\"{name}\\", \\"w\\").write(\\"{{branch}}\\")"'
+
+
+def test_an_unsafe_branch_name_never_reaches_the_shell(tmp_path):
+    # git accepts a branch name with ; and $ in it, and the preview command runs in a shell
+    branch = "card-1;touch${IFS}INVADIDO;echo"
+    ran, down = tmp_path / "preview.txt", tmp_path / "teardown.txt"
+    repo = _repo(tmp_path, f"start = '{PY} app.py {{port}}'\n"
+                           f"preview = '{_touch(ran)} && echo {{branch}}'\npreview_teardown = '{_touch(down)}'\n")
+    code, summary = smoke.run(repo, tmp_path / "out", branch)
+    assert code == 1 and "local: ok" in summary
+    assert "preview: FAILED" in summary and f"unsafe name {branch!r}" in summary
+    assert not ran.exists() and not down.exists() and not (repo / "INVADIDO").exists()
+
+
+@pytest.mark.parametrize(("folder", "branch"), [
+    ("loja", "-rf"), ("loja", "a b"), ("loja", "a\nb"), ("loja", "ação"), ("loja", "a%PATH%"), ("loja", "a&b"),
+    ("loja;echo", "main"),
+])
+def test_unsafe_names_run_neither_preview_nor_teardown(tmp_path, folder, branch):
+    repo = tmp_path / folder
+    repo.mkdir()
+    cfg = {"preview": "echo x > preview.txt", "preview_teardown": "echo x > teardown.txt"}
+    got = smoke.preview(repo, cfg, branch)
+    assert not got["ok"] and "unsafe name" in got["error"]
+    assert list(repo.iterdir()) == []
+
+
+def test_an_ordinary_branch_reaches_the_preview_command(tmp_path):
+    ran, down = tmp_path / "preview.txt", tmp_path / "teardown.txt"
+    repo = _repo(tmp_path, f"start = '{PY} app.py {{port}}'\n"
+                           f"preview = '{_touch(ran)}'\npreview_teardown = '{_touch(down)}'\n")
+    smoke.run(repo, tmp_path / "out", "acc/card-12-ajuste")
+    assert ran.read_text(encoding="utf-8") == down.read_text(encoding="utf-8") == "acc/card-12-ajuste"
+
+
 def test_cli_smoke(tmp_path, capsys):
     repo = _repo(tmp_path, f'start = \'{PY} app.py {{port}}\'\n')
     assert main(["smoke", "--repo", str(repo), "--out", str(tmp_path / "out")]) == 0
