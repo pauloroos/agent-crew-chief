@@ -21,6 +21,8 @@ which keeps their full history, releases and changelog.
 - `ACC summary` also skips a line that is not UTF-8 in this machine's `jobs/<machine>/<YYYY-MM>.jsonl` instead of stopping. The line stays in the file.
 - Docs: only `ACC launch --crew` verifies the chief against `chief.toml`, and its script does it. A chief opened by a person or a chat has no such step: whoever opened it chose the model.
 - Docs: the `ACC` command is `python3 -I` (`python -I` on Windows), in the project's or the machine's skill folder. The full command list is in the README, no longer required in `SKILL.md`.
+- Docs: dispatch in Orca mode is written the way it works. The driver brief goes in a file (`--spec-file`), Orca creates the Run itself, a lane is a child worktree only when the chief runs in a worktree of the project, and tab titles are optional. New: a lane on another machine whose Orca is paired (`--environment`, `--on`). The warning about OpenCode workers is for launched runs only.
+- Docs: the chief runs `ACC summary` only after a launched run or one that left a logs folder. In any other run it wrote zero minutes and no models.
 
 ## [0.18.0] - 2026-11-22
 

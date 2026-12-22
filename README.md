@@ -93,17 +93,22 @@ The crew chief chooses at the start of every run:
 | --- | --- | --- |
 | When | `orca status --json` shows a running Orca | otherwise, or when you ask for it |
 | Where you run the crew chief | an Orca terminal of the project | any terminal, VS Code, any CLI |
-| Lanes | Orca worktrees, each a child of the crew chief worktree (`orca worktree create ... --parent-worktree <crew chief worktree selector>`) | `git worktree add ../<repo>-acc-<lane>` |
-| Drivers | `orca orchestration worker-start` or `orca terminal create` | `claude -p`, `codex exec` or `opencode run` in the background |
+| Lanes | Orca worktrees (`orca worktree create`), shown under the crew chief's own when it runs in a worktree of the project | `git worktree add ../<repo>-acc-<lane>` |
+| Drivers | `orca orchestration worker-start --spec-file <brief>` or `orca terminal create` | `claude -p`, `codex exec` or `opencode run` in the background |
 | Watching | Orca panel, `check --wait`, driver questions | process alive, new commits, changed files, `../<repo>-acc-logs/*.log` |
+
+In Orca mode a lane can also run on another machine whose Orca is paired with this
+one (`orca environment list`): its worktree is created there with `--environment
+<server>` and its driver started with `worker-start --on <server>`.
 
 Background drivers need self-contained briefs. Investigate inactivity using
 process status, commits and logs before considering a stop.
 
 ## Following a run
 
-Look for `acc-<slug>-<lane>-<job>-<role>[-<n>]` in Orca or under
-`../<repo>-acc-logs/` (brief, log, PID and review findings). The driver reports
+In Orca, each lane is a worktree `<slug>-<lane>` with its driver inside. Without
+Orca, look for `acc-<slug>-<lane>-<job>-<role>[-<n>]` under `../<repo>-acc-logs/`
+(brief, log, PID and review findings). The driver reports
 SHA, test command, result and outstanding issue in one worker_done or final log.
 The chief reports risk, pace, attempts, grades and the PR, then cleans up.
 
@@ -176,8 +181,9 @@ to bring grades together; without setup, nothing changes.
   concurrent appends safe. It uses the git access you already have; no token
   is asked for, stored or created. The repository must be private.
 - **One repository for everything.** `ACC sync` also carries
-  `jobs/<machine>/<YYYY-MM>.jsonl`: one summary line per run. The crew chief
-  writes it with `ACC summary` at delivery, before the logs folder goes:
+  `jobs/<machine>/<YYYY-MM>.jsonl`: one summary line per run that ACC launched
+  or that left a logs folder. The crew chief writes it with `ACC summary` at
+  delivery, before that folder goes:
   `id`, `maquina`, `repo`, `inicio`, `fim`, `minutos`, `rc`, `modelos_usados`
   (this machine's grades for the repo during the run), `vereditos_fiscal`
   (the last `VERDICT:` of each scrutineer), `erros` (lines in the `.log`
@@ -188,8 +194,8 @@ to bring grades together; without setup, nothing changes.
   `approved.json`, the import note in the logs folder and a launcher's
   `$CREW_CHIEF_SPEC_SHA256` do not all match; that variable set with no spec
   imported counts as a lost spec).
-  It runs at delivery in every run that opens or updates a pull request, and
-  only grades recorded before it count, so the crew chief grades first. When a
+  Any other run has no times or models to summarize, so it writes none. Only
+  grades recorded before it count, so the crew chief grades first. When a
   launcher sets `CREW_CHIEF_JOB_ID`, files older than its start (a folder left
   by an earlier run) are skipped; `--project owner/repo` also matches grades
   of `repo`.

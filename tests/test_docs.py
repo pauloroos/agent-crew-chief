@@ -154,6 +154,24 @@ def test_skill_regra_spec_aprovada():
         assert phrase in skill, phrase
 
 
+def test_dispatch_in_orca_is_written_the_way_it_works():
+    skill, wall = _read(SKILL_MD), " ".join(_read(SKILL_MD.parent / "pit-wall.md").split())
+    step = skill.split("## 3. Dispatch", 1)[1].split("\n## 4.", 1)[0]
+    assert "--spec-file" in step and "--no-parent" in step and "--parent-worktree active" in step
+    assert "run-create" not in skill and "terminal rename" not in skill  # neither is a required step
+    assert "creates the Run on the first `worker-start`" in wall
+    # a lane on another paired server
+    assert "### Paired server" in _read(SKILL_MD.parent / "pit-wall.md") and "Paired server" in step
+    assert "`--environment <server>`" in wall and "worker-start --on <server>" in wall
+    # the OpenCode warning is about launched runs only
+    assert "In a chief session you opened yourself `worker-start --agent opencode` works" in wall
+
+
+def test_summary_only_runs_when_it_has_something_to_say():
+    skill = " ".join(_read(SKILL_MD).split())
+    assert "Only when `CREW_CHIEF_JOB_ID` is set (a launched run) or `../<repo>-acc-logs/` exists" in skill
+
+
 def test_direct_driver_contract_and_safe_relay():
     skill = _read(SKILL_MD)
     wall = " ".join(_read(SKILL_MD.parent / "pit-wall.md").split())

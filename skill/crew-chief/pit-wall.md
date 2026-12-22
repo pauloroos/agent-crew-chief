@@ -92,46 +92,62 @@ code, CLI help and translations yourself.
 ## Starting and watching drivers
 
 A driver runs in the lane worktree on the lane branch. Its prompt is the job
-spec. Lane worktrees are created as children of the crew chief worktree
-(`orca worktree create ... --parent-worktree <crew chief worktree selector>`,
-e.g. `active`, `branch:<crew chief branch>` or `path:<path>`), so Orca shows
-them under the run. Every driver and scrutineer is named with the standard name,
-`acc-<slug>-<lane>-<job>-<role>` for the first attempt and
+spec, written to a file first: long text on a command line breaks on quotes.
+The standard name is `acc-<slug>-<lane>-<job>-<role>` for the first attempt and
 `acc-<slug>-<lane>-<job>-<role>-<n>` for the n-th, where `<slug>` comes from
 the feature branch (`acc/<slug>`, or the description of the requested `Branch:`), `<job>` is a short slug of the job title, and
-`<role>` is `driver` or `scrutineer`. Use the same name for tab and log.
+`<role>` is `driver` or `scrutineer`. Use it for the brief, the log and the
+findings file. Without Orca it is required: the files are found by it.
 
 ### Launched round
 
 In a one-shot run the chief (or optional engineer) starts each driver and reviewer with
 `ACC launch --direct --agent <agent> --model <model> --title <standard name> --brief <file>` inside the
 lane worktree, and waits for it with `ACC runs <id>` in short checks (the state
-`finished` or `failed` ends the wait). Do not start an OpenCode worker of Orca
-for a driver there: it stays at "Ask anything" without receiving the brief
-(lab, 17/11). Wait for delivery and ACC summary before ending the chief turn.
+`finished` or `failed` ends the wait). In a launched
+round only, do not start an OpenCode worker of Orca for a driver: it stays at
+"Ask anything" without receiving the brief (lab, 17/11). In a chief session you
+opened yourself `worker-start --agent opencode` works.
+Wait for delivery and ACC summary before ending the chief turn.
 
 ### Orca mode
 
-Use the existing lane worktree and rename the terminal from its receipt.
+SKILL.md step 3 has the commands. Orca creates the Run on the first `worker-start`
+with a brief, so `orca orchestration run-create` is only for naming it yourself.
+`--spec "<text>"` instead of `--spec-file` is for a brief of a line or two;
+`--effort <level>` goes with `--model`. When Orca does not know the agent, use
+`orca agent launch --surface terminal`, or `orca terminal create --worktree
+path:<worktree> --title <standard name> --command "<driver command>" --json`.
+
+Titling the tab with the standard name is optional: `orca terminal rename
+--terminal <handle> --title <standard name> --json`, with the handle from the
+`worker-start` receipt, `worker-show` or `orca terminal list --worktree <selector>
+--json`. A worker with no terminal handle has nothing to rename; follow it with
+`worker-read`.
 
 ```text
-orca orchestration worker-start --spec "<driver brief>" --worktree branch:<lane branch> --agent <agent> --model <model> [--effort <level>] --json
-orca terminal rename --terminal <handle> --title acc-<slug>-<lane>-<job>-driver --json
-orca terminal create --worktree path:<worktree> --title acc-<slug>-<lane>-<job>-<role> --command "<driver command>" --json
 orca orchestration check --wait --types "worker_done,escalation,question" --timeout-ms 100000 --json
 ```
 
-Use `worker-start` when Orca knows the agent (`--agent <id>`); use
-`orca agent launch --surface terminal` for a lone terminal, or
-`orca terminal create` with the driver's command line when it does not.
-Rename fails for workers without a terminal: fall back to
-`orca terminal create --title <standard name>` or note it in the lane report,
-and rely on `worker-read`. When the Chat UI does not expose a terminal handle,
-skip the rename and rely on `worker-read`. Keep each wait under 2 minutes: CLIs
+Keep each wait under 2 minutes: CLIs
 kill longer commands. An empty result only means wait again. Answer questions,
 handle every worker_done (check acknowledges automatically), then release the worker.
 Inspect `worker-read --dispatch <id> --source auto` for missing activity. Resolve
 ambiguous requests with request-show before retrying. Never duplicate a live worker.
+
+### Paired server
+
+A lane can run on another machine whose Orca is paired with this one (`orca
+environment list` shows them). Create its worktree there, by adding
+`--environment <server>` and a `--repo <selector>` of that server to `orca worktree
+create`, and start the driver from here with `worker-start --on <server>
+--worktree <selector>`, the exact `id:` or `path:` of that worktree. `current`
+does not work with `--on`. The Run stays here: `check`, `worker-show` and
+`worker-read` need no extra option.
+
+That machine has its own clone. The base commit must exist there before the
+worktree does, the job's check runs there, and the lane's commits must be in your
+checkout before you merge. `orca worktree rm` also takes `--environment <server>`.
 
 ### Background mode
 

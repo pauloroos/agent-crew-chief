@@ -177,8 +177,8 @@ Acompanhe o chefe despachando greet e cli diretamente em worktrees separados.
 Até quatro trilhas independentes podem rodar juntas. Alterações no mesmo contrato,
 migração compartilhada ou tarefas dependentes seguem em série mesmo em arquivos distintos.
 
-Use `orca terminal list --json` ou procure em `../<repo>-acc-logs/` pelo nome
-`acc-<slug>-<trilha>-<tarefa>-driver`. No launcher também há `ACC runs <id>`.
+Com o Orca, abra a worktree da trilha (`<slug>-greet`, `<slug>-cli`) no aplicativo. Sem ele,
+procure em `../<repo>-acc-logs/` por `acc-<slug>-<trilha>-<tarefa>-driver`. No launcher também há `ACC runs <id>`.
 Espere um relatório final por piloto com SHA, comando de teste, resultado e pendência.
 
 ## 7. Revisão e notas
@@ -219,8 +219,9 @@ roda `python -m pytest`, e então:
   `gh pr view --web` abre o PR. O merge ou o fechamento é seu.
 - **sem remoto:** para na branch local `acc/<slug>` com o merge feito.
 
-Depois da última nota e antes de limpar, ele roda `ACC summary --job <slug>` (com `--pr <url>` quando
-houver PR), que acrescenta uma linha sobre a rodada em
+Se você abriu a rodada com `ACC launch`, ou se ela deixou pasta de logs (o modo em segundo plano
+deixa), ele roda `ACC summary --job <slug>` (com `--pr <url>` quando houver PR) depois da última
+nota e antes de limpar, que acrescenta uma linha sobre a rodada em
 `~/.crew-chief/jobs/<máquina>/<AAAA-MM>.jsonl`: horários, modelos com nota,
 vereditos dos fiscais e contagem de erros, nunca texto de log. Depois remove
 os worktrees das trilhas, as branches e `../hello-crew-acc-logs/`.

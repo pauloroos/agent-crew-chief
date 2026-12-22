@@ -174,8 +174,8 @@ Watch the chief dispatch greet and cli directly in separate worktrees. Up to
 four independent lanes can run together. Changes to the same contract, a shared
 migration or dependent tasks run in sequence even when files differ.
 
-Use `orca terminal list --json` or inspect `../<repo>-acc-logs/` for
-`acc-<slug>-<lane>-<job>-driver`. Launched runs also expose `ACC runs <id>`.
+With Orca, open the lane's worktree (`<slug>-greet`, `<slug>-cli`) in the app. Without it,
+look in `../<repo>-acc-logs/` for `acc-<slug>-<lane>-<job>-driver`. Launched runs also expose `ACC runs <id>`.
 Expect one final report per driver with SHA, test command, result and remaining issue.
 
 ## 7. Review and scores
@@ -216,8 +216,9 @@ The crew chief merges both lanes into `acc/<slug>` with `--no-ff`, runs
   `gh pr view --web` opens it. Merge or close it yourself.
 - **without a remote:** stops on the merged local branch `acc/<slug>`.
 
-After the last grade and before cleaning up, it runs `ACC summary --job <slug>` (with `--pr <url>` when
-there is one), which adds one line about the run to
+If you started the run with `ACC launch`, or it left a logs folder (background mode does), it
+runs `ACC summary --job <slug>` (with `--pr <url>` when there is one) after the last grade and
+before cleaning up, which adds one line about the run to
 `~/.crew-chief/jobs/<machine>/<YYYY-MM>.jsonl`: times, models graded, the
 scrutineers' verdicts and error counts, never log text. Then it removes the
 lane worktrees, their branches and `../hello-crew-acc-logs/`.

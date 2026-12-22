@@ -96,16 +96,21 @@ O chefe de equipe escolhe no começo de cada execução:
 | --- | --- | --- |
 | Quando | `orca status --json` mostra um Orca rodando | nos outros casos, ou quando você pede |
 | Onde você roda o chefe de equipe | num terminal do Orca no projeto | qualquer terminal, VS Code, qualquer CLI |
-| Trilhas | worktrees do Orca, cada uma filha da worktree do chefe de equipe (`orca worktree create ... --parent-worktree <worktree do chefe de equipe>`) | `git worktree add ../<repo>-acc-<trilha>` |
-| Pilotos | `orca orchestration worker-start` ou `orca terminal create` | `claude -p`, `codex exec` ou `opencode run` em segundo plano |
+| Trilhas | worktrees do Orca (`orca worktree create`), mostradas dentro da do chefe de equipe quando ele roda numa worktree do projeto | `git worktree add ../<repo>-acc-<trilha>` |
+| Pilotos | `orca orchestration worker-start --spec-file <pedido>` ou `orca terminal create` | `claude -p`, `codex exec` ou `opencode run` em segundo plano |
 | Acompanhamento | painel do Orca, `check --wait`, perguntas dos pilotos | processo vivo, commits novos, arquivos alterados, `../<repo>-acc-logs/*.log` |
+
+No modo Orca, uma trilha também pode rodar em outra máquina cujo Orca esteja pareado
+com este (`orca environment list`): a worktree é criada lá com `--environment
+<servidor>`, e o piloto é aberto com `worker-start --on <servidor>`.
 
 Pilotos em segundo plano precisam de instruções completas. Investigue a inatividade
 pelo estado do processo, commits e logs antes de considerar o encerramento.
 
 ## Acompanhar uma rodada
 
-Procure `acc-<slug>-<trilha>-<tarefa>-<papel>[-<n>]` no Orca ou na pasta
+No Orca, cada trilha é uma worktree `<slug>-<trilha>` com o piloto dentro. Sem o
+Orca, procure `acc-<slug>-<trilha>-<tarefa>-<papel>[-<n>]` na pasta
 `../<repo>-acc-logs/` (pedido, log, PID e achados da revisão). O piloto informa
 SHA, comando de teste, resultado e pendência em um worker_done ou no fim do log.
 O chefe relata risco, ritmo, tentativas, notas e PR e depois faz a limpeza.
@@ -180,9 +185,9 @@ de juntar as notas; sem configuração, nada muda.
   acréscimos concorrentes seguros. Usa o acesso git que você já tem; nenhum
   token é pedido, guardado ou criado. O repositório precisa ser privado.
 - **Um repositório para tudo.** O `ACC sync` também leva
-  `jobs/<máquina>/<AAAA-MM>.jsonl`: uma linha de resumo por rodada. O chefe de
-  equipe grava essa linha com `ACC summary` na entrega, antes de a pasta de
-  logs sumir: `id`, `maquina`, `repo`, `inicio`, `fim`, `minutos`, `rc`,
+  `jobs/<máquina>/<AAAA-MM>.jsonl`: uma linha de resumo por rodada que o ACC
+  lançou ou que deixou pasta de logs. O chefe de equipe grava essa linha com
+  `ACC summary` na entrega, antes de essa pasta sumir: `id`, `maquina`, `repo`, `inicio`, `fim`, `minutos`, `rc`,
   `modelos_usados` (as notas desta máquina para o repo durante a rodada),
   `vereditos_fiscal` (o último `VERDICT:` de cada fiscal), `erros` (linhas
   dos `.log` que falam de cota, 429, timeout ou `outside_write`), `pr_url`,
@@ -192,7 +197,7 @@ de juntar as notas; sem configuração, nada muda.
   `approved.json`, a nota de importação na pasta de logs e o
   `$CREW_CHIEF_SPEC_SHA256` de um lançador não batem todos; essa variável
   definida sem spec importada conta como spec perdida).
-  Ele roda na entrega em toda rodada que abre ou atualiza um PR, e só contam
+  Qualquer outra rodada não tem horário nem modelo para resumir, então não grava. Só contam
   as notas gravadas antes dele, por isso o chefe de equipe dá as notas
   primeiro. Quando um lançador define `CREW_CHIEF_JOB_ID`, arquivos mais
   antigos que o início dele (pasta deixada por uma rodada anterior) são

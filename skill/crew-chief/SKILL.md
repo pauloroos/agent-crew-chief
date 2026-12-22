@@ -69,27 +69,17 @@ risk and pace filters and repeat `--exclude <agent:model>` for every failed mode
 
 ## 3. Dispatch drivers directly
 
-Create each lane's worktree first as a child of the crew chief worktree, so Orca shows it
-under the run. Orca mode:
+Fill `templates/driver.md` per job, in a file outside the worktrees. Orca mode, per lane:
 
 ```
-orca orchestration run-create --objective "<the request>" --json
-orca worktree create --name <slug>-<lane> --base-branch <feature> --branch <feature>-<lane> --setup skip --parent-worktree <crew chief worktree selector> --json
+orca worktree create --name <slug>-<lane> --base-branch <feature> --branch <feature>-<lane> --setup skip --json
+orca orchestration worker-start --spec-file <brief file> --worktree <selector> --agent <agent> --model <model> --json
 ```
 
-Fill `templates/driver.md` per job. In interactive Orca sessions use
-
-```
-orca orchestration worker-start --spec "<driver brief>" --worktree branch:<lane branch> --agent <agent> --model <model> --json
-orca terminal rename --terminal <handle> --title acc-<slug>-<lane>-<job>-driver --json
-orca terminal create --worktree path:<worktree> --title acc-<slug>-<lane>-<job>-<role> --command "<driver command>" --json
-```
-
-The rename `<handle>` comes from the `worker-start` receipt, `worker-show`, or `orca terminal
-list --worktree <lane worktree> --json`. Use `worker-start` when Orca knows the agent, then
-rename to the standard title; `orca agent launch` for a lone terminal passes `--surface
-terminal`. No terminal handle: skip the rename; use `orca terminal create --title <standard
-name>` or note it. Names: `acc-<slug>-<lane>-<job>-<role>`, plus `-<n>` on retries.
+If you run in a worktree of this project, add `--parent-worktree active` to `worktree create`, so
+Orca shows the lane under yours; anywhere else add `--repo <selector> --no-parent`. `<selector>` is
+`id:<worktree id>` or `path:<path>` from its receipt. Agents Orca does not know, names and tab
+titles: Orca mode in pit-wall.md. Lane on another machine: Paired server there.
 For `ACC launch --crew`, follow Launched round in pit-wall.md instead.
 
 ## 4. Monitor
@@ -128,9 +118,10 @@ Outside the project's git repository add `--project <repo>`, or the grade is ref
 When every lane passed: in your checkout on `<feature>`, merge each lane (`git merge --no-ff
 --no-edit <feature>-<lane>`), resolve conflicts, run the project's tests and `ACC smoke` (starts the app, calls its routes, shoots screens next to the prototypes;
 it fails = back to the lane, no PR; a web app or API with no `.crew-chief/smoke.toml` gets one as part of the job; paste its summary in the PR), use verification-before-completion, then push and open the PR with `gh pr create` (`--base <Base>`
-when the request has one). With every grade recorded, run `ACC summary --job <slug> --pr <url>`
-(`--rc 1` if not delivered) in every run that opens or updates a PR, before cleanup; then
-confirm every dispatch ended and ownership is exclusive before cleanup. Orca `orca worktree rm --worktree
+when the request has one). Only when `CREW_CHIEF_JOB_ID` is set (a launched run) or
+`../<repo>-acc-logs/` exists, run `ACC summary --job <slug> --pr <url>` (`--rc 1` if not
+delivered) after the last grade and before cleanup: otherwise it has no times or models to write.
+Then confirm every dispatch ended and ownership is exclusive before cleanup. Orca `orca worktree rm --worktree
 branch:<feature>-<lane>`; background-mode `git worktree remove ../<repo>-acc-<lane>`, `git
 branch -D <feature>-<lane>`. Both modes, once nothing runs: remove `../<repo>-acc-logs/`. Never delete the run files ACC launch writes (`<id>.meta.json`, `.log`, `.pid`, `.rc` in the runs folder): `ACC pick` and `ACC wait-children` read them. Report:
 PR, each job with risk, pace, model, attempts, scrutineer scores, outcome, worker
@@ -155,5 +146,5 @@ use `ACC launch --engineer --slug <slug> --lane <lane> --brief <file>` and coord
   project kept in `docs/crew-chief/jobs` into the ledger.
 - `ACC merge <file>` merges a ledger file.
 - `ACC sync --init <url>` sets up sync through a private git repo; `ACC sync` runs it: when
-  set up, run it at the start of a request and after `ACC summary`. It also carries the
+  set up, run it at the start of a request and at the end, after the last grade and any `ACC summary`. It also carries the
   `jobs/<machine>/` lines of `ACC summary` or a launcher; never put a brief, log or diff there.
