@@ -12,6 +12,7 @@ SKILL_MD = ROOT / "skill" / "crew-chief" / "SKILL.md"
 README = ROOT / "README.md"
 README_PT = ROOT / "README.pt-BR.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
+SPEC_FIRST, WITHOUT_ORCA, LAUNCHER = (SKILL_MD.parent / f"{n}.md" for n in ("spec-first", "without-orca", "launcher"))
 TUTORIALS = (ROOT / "docs" / "tutorial.md", ROOT / "docs" / "tutorial.pt-BR.md")
 
 
@@ -19,30 +20,45 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_skill_md_names_every_subcommand_and_stays_short():
-    text = _read(SKILL_MD)
-    commands = _parser()._subparsers._group_actions[0].choices
-    for name in commands:
-        assert f"ACC {name}" in text, name
-    assert len(text.splitlines()) <= 180
+def test_skill_md_stays_short():
+    assert len(_read(SKILL_MD).splitlines()) <= 180
 
 
-def test_skill_md_covers_spec_kit_skills_and_plain_mode():
-    text = _read(SKILL_MD)
-    for phrase in (
-        "specs/",
-        "tasks.md",
-        "test-driven-development",
-        "systematic-debugging",
-        "verification-before-completion",
-        "ponytail",
-        "git worktree add",
-        "taskkill",
-        "kill --",
+def test_the_skill_says_who_verifies_the_chief_and_how_to_run_acc():
+    skill = " ".join(_read(SKILL_MD).split())
+    # only the launcher's script can check the chief's model; a chat cannot check itself
+    assert "Only `ACC launch --crew` verifies the chief" in skill and "chief.toml" in skill
+    assert "Before any decision at start or resume" not in skill
+    # many Linux machines have no `python`, and the skill is often installed for the whole machine
+    for phrase in ("`python3 -I", "Windows: `python -I`", "`.agents/skills/crew-chief`", "`~/.agents/skills/crew-chief`",
+                   "`.claude`"):
+        assert phrase in skill, phrase
+
+
+def test_skill_covers_spec_kit_skills_and_plain_mode():
+    for path, phrases in (
+        (SPEC_FIRST, ("specs/", "tasks.md")),
+        (SKILL_MD, ("test-driven-development", "systematic-debugging", "verification-before-completion", "ponytail")),
+        (WITHOUT_ORCA, ("git worktree add", "taskkill", "kill --")),
     ):
-        assert phrase in text, phrase
+        for phrase in phrases:
+            assert phrase in _read(path), (path.name, phrase)
     for name in ("spec", "plan", "tasks"):
         assert (SKILL_MD.parent / "templates" / "spec" / f"{name}.md").is_file(), name
+
+
+def test_skill_md_says_when_to_open_each_file_that_left_it():
+    """A chief that follows the skill must see, in SKILL.md itself, the sign that sends it to the file."""
+    lines = " ".join(_read(SKILL_MD).split()).split(" - ")
+    for path, signs in (
+        (SPEC_FIRST, ("`spec-aprovada.md`", "`Spec: <file>`", "`Anexo: <file>`", "no ready Plane card")),
+        (WITHOUT_ORCA, ("`orca status --json`", "without Orca", "sem Orca", "background mode")),
+        (LAUNCHER, ("`CREW_CHIEF_JOB_ID`", "`ACC launch`", "`ACC runs`", "race engineer")),
+    ):
+        assert path.is_file(), path.name
+        (line,) = [text for text in lines if text.startswith(f"`{path.name}`")]
+        for sign in signs:
+            assert sign in line, (path.name, sign)
 
 
 def test_version_is_current_and_changelog_has_its_section():
@@ -72,17 +88,19 @@ def test_the_engineer_of_a_launched_round_starts_its_drivers_with_acc_launch():
     for phrase in ("ACC launch --direct", "--title", "ACC runs <id>", "lane worktree",
                    "end your turn", "lane report", "Ask anything"):
         assert phrase in template, phrase
-    wall = _read(SKILL_MD.parent / "pit-wall.md")
-    for phrase in ("ACC launch --direct", "ACC runs <id>", "ends the lane"):
-        assert phrase in wall, phrase
+    for path, phrases in ((LAUNCHER, ("ACC launch --direct", "ACC runs <id>")),
+                          (SKILL_MD.parent / "pit-wall.md", ("ends the lane",))):
+        for phrase in phrases:
+            assert phrase in _read(path), (path.name, phrase)
 
 
-def test_readmes_name_every_subcommand():
-    commands = _parser()._subparsers._group_actions[0].choices
+def test_the_command_list_of_each_readme_has_every_subcommand():
+    """The skill no longer lists them all, so the README does: in its list, not just somewhere in the text."""
+    commands = set(_parser()._subparsers._group_actions[0].choices)
     for path in (README, README_PT):
-        text = _read(path)
-        for name in commands:
-            assert f"ACC {name}" in text, (path.name, name)
+        listed = _read(path).split("```text\nACC models", 1)[1].split("```", 1)[0]
+        names = {"models"} | {line.split()[1] for line in listed.splitlines() if line.startswith("ACC ")}
+        assert names == commands, path.name
 
 
 def test_tutorials_use_the_example_project():
@@ -136,7 +154,7 @@ def test_no_invisible_bom_characters_in_sources():
 
 
 def test_skill_regra_spec_aprovada():
-    skill = " ".join(_read(SKILL_MD).split())
+    skill = " ".join(_read(SPEC_FIRST).split())
     for phrase in ("`spec-aprovada.md`", "`Spec: <file>`", "`ACC spec-import <file> [--anexo <file>]... --slug <slug>`",
                    "never write or edit its `spec.md`", "derive only `tasks.md`", "skip the approval stop",
                    "nobody to approve", "assumptions in `spec.md`", "`spec_divergente`",
@@ -144,6 +162,40 @@ def test_skill_regra_spec_aprovada():
                    "`git add specs/<NNN>-<slug>`", "use another slug and report it",
                    "never with an imported spec or nobody to approve"):
         assert phrase in skill, phrase
+
+
+def test_dispatch_in_orca_is_written_the_way_it_works():
+    skill, wall = _read(SKILL_MD), " ".join(_read(SKILL_MD.parent / "pit-wall.md").split())
+    step = skill.split("## 3. Dispatch", 1)[1].split("\n## 4.", 1)[0]
+    assert "--spec-file" in step and "--no-parent" in step and "--parent-worktree active" in step
+    assert "run-create" not in skill and "terminal rename" not in skill  # neither is a required step
+    assert "creates the Run on the first `worker-start`" in wall
+    # a lane on another paired server
+    assert "### Paired server" in _read(SKILL_MD.parent / "pit-wall.md") and "Paired server" in step
+    assert "`--environment <server>`" in wall and "worker-start --on <server>" in wall
+    # the OpenCode warning is about launched runs only
+    assert "In a chief session opened by a person or a chat, `worker-start --agent opencode` works" in " ".join(_read(LAUNCHER).split())
+
+
+def test_every_way_to_start_a_driver_keeps_the_worktree_and_the_brief():
+    """Launched round once replaced the whole of step 3, the only place that creates the lane worktree."""
+    for path in (SKILL_MD, LAUNCHER):
+        assert "only starting and waiting for the driver change" in " ".join(_read(path).split()), path.name
+    step = _read(SKILL_MD).split("## 3. Dispatch", 1)[1].split("\n## 4.", 1)[0]
+    for path, text in ((SKILL_MD, step), (WITHOUT_ORCA, _read(WITHOUT_ORCA))):
+        assert "`templates/driver.md`" in text and "worktree" in text, path.name
+    assert "as in step 3 of SKILL.md (without Orca, as in `without-orca.md`)" in " ".join(_read(LAUNCHER).split())
+
+
+def test_a_lane_on_another_machine_has_no_parent_and_cleanup_deletes_the_branch():
+    paired = _read(SKILL_MD.parent / "pit-wall.md").split("### Paired server", 1)[1].split("\n### ", 1)[0]
+    assert "`--no-parent`" in paired
+    assert "--delete-branch" in _read(SKILL_MD).split("## 6. Deliver", 1)[1]
+
+
+def test_summary_only_runs_when_it_has_something_to_say():
+    skill = " ".join(_read(SKILL_MD).split())
+    assert "Only when `CREW_CHIEF_JOB_ID` is set (a launched run) or `../<repo>-acc-logs/` exists" in skill
 
 
 def test_direct_driver_contract_and_safe_relay():

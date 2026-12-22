@@ -26,7 +26,8 @@ sem spec.
 - Opcional: o GitHub CLI `gh`, já logado, para ver um pull request de verdade.
 
 Os comandos são os mesmos no bash e no PowerShell, a não ser quando aparecem
-dois blocos.
+dois blocos. Num Linux ou macOS sem o comando `python`, digite `python3` onde esta
+página diz `python`.
 
 ## 1. Crie um projeto de rascunho
 
@@ -39,7 +40,7 @@ mkdir -p ~/scratch && cp -R ~/acc/examples/hello-crew ~/scratch/hello-crew
 cd ~/scratch/hello-crew
 git init -b main
 git add . && git commit -m "Start hello-crew"
-python -m pytest -q
+python3 -m pytest -q
 ```
 
 ```powershell
@@ -60,15 +61,15 @@ Instale e faça commit dos arquivos instalados, para todo worktree de trilha
 ter as skills também.
 
 ```bash
-python ~/acc/install.py .
-git add . && git commit -m "Install ACC 0.13.0"
-alias ACC='python -I .agents/skills/crew-chief/scripts/crew-chief.py'
+python3 ~/acc/install.py .
+git add . && git commit -m "Install ACC"
+alias ACC='python3 -I .agents/skills/crew-chief/scripts/crew-chief.py'
 ACC score --kind code
 ```
 
 ```powershell
 python $HOME\acc\install.py .
-git add .; git commit -m "Install ACC 0.13.0"
+git add .; git commit -m "Install ACC"
 function ACC { python -I .agents/skills/crew-chief/scripts/crew-chief.py @args }
 ACC score --kind code
 ```
@@ -90,11 +91,12 @@ servem.
 
 ## 3. Abra o chefe de equipe
 
-Antes de abrir o chefe, configure [chief.toml](../README.pt-BR.md#autorize-o-chefe)
-e confira se o hospedeiro fixa um modelo forte autorizado sem fallback no início
-e em toda retomada. Com `ACC launch --crew`, simule o retorno `[]` do verificador
-em ambiente de teste. Espere um aviso e `<id>.retry.json`, sem chamada ao agente
-até voltar uma rota verificada. O chefe despacha pilotos diretamente.
+Aqui você mesmo abre o chefe, então o modelo é escolha sua: use um forte no seu
+CLI. O chefe despacha pilotos diretamente.
+
+Só o `ACC launch --crew` precisa do [chief.toml](../README.pt-BR.md#autorize-o-chefe).
+Para ver essa conferência, simule o retorno `[]` do verificador em ambiente de teste.
+Espere um aviso e `<id>.retry.json`, sem chamada ao agente até voltar uma rota verificada.
 
 - **Modo Orca:** adicione `~/scratch/hello-crew` ao Orca e abra um terminal do
   projeto no Orca. Ali, `orca status --json` deve mostrar o Orca rodando.
@@ -176,8 +178,8 @@ Acompanhe o chefe despachando greet e cli diretamente em worktrees separados.
 Até quatro trilhas independentes podem rodar juntas. Alterações no mesmo contrato,
 migração compartilhada ou tarefas dependentes seguem em série mesmo em arquivos distintos.
 
-Use `orca terminal list --json` ou procure em `../<repo>-acc-logs/` pelo nome
-`acc-<slug>-<trilha>-<tarefa>-driver`. No launcher também há `ACC runs <id>`.
+Com o Orca, abra a worktree da trilha (`<slug>-greet`, `<slug>-cli`) no aplicativo. Sem ele,
+procure em `../<repo>-acc-logs/` por `acc-<slug>-<trilha>-<tarefa>-driver`. No launcher também há `ACC runs <id>`.
 Espere um relatório final por piloto com SHA, comando de teste, resultado e pendência.
 
 ## 7. Revisão e notas
@@ -218,8 +220,9 @@ roda `python -m pytest`, e então:
   `gh pr view --web` abre o PR. O merge ou o fechamento é seu.
 - **sem remoto:** para na branch local `acc/<slug>` com o merge feito.
 
-Depois da última nota e antes de limpar, ele roda `ACC summary --job <slug>` (com `--pr <url>` quando
-houver PR), que acrescenta uma linha sobre a rodada em
+Se você abriu a rodada com `ACC launch`, ou se ela deixou pasta de logs (o modo em segundo plano
+deixa), ele roda `ACC summary --job <slug>` (com `--pr <url>` quando houver PR) depois da última
+nota e antes de limpar, que acrescenta uma linha sobre a rodada em
 `~/.crew-chief/jobs/<máquina>/<AAAA-MM>.jsonl`: horários, modelos com nota,
 vereditos dos fiscais e contagem de erros, nunca texto de log. Depois remove
 os worktrees das trilhas, as branches e `../hello-crew-acc-logs/`.
@@ -316,7 +319,7 @@ máquina, uma vez só:
 ACC sync --init git@github.com:<voce>/crew-chief-ledger.git
 ```
 
-Depois, no início de um pedido e depois do `ACC summary`:
+Depois, no início de um pedido e no fim, depois da última nota e do `ACC summary`, se houver:
 
 ```text
 ACC sync

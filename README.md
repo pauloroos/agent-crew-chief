@@ -68,7 +68,7 @@ Before `ACC launch --crew` (default), put approved strong IDs in priority order 
 `~/.crew-chief/chief.toml` (or `$CREW_CHIEF_HOME/chief.toml`). Example placeholders:
 
 ```toml
-combo = "chefe-rdl"
+combo = "crew-chief"
 models = ["provider/strong-a", "provider/strong-b"]
 probe = ["/opt/team/check-route"]
 ```
@@ -82,7 +82,8 @@ At startup and each resume ACC verifies the route and passes the concrete ID.
 If verification fails, including missing configuration, the launcher keeps the
 brief and session, logs one alert per outage and writes the next Unix retry time
 to `<id>.retry.json`. It retries while running after 60 seconds, doubling up to
-15 minutes. Interactive hosts must enforce the same policy before invoking ACC.
+15 minutes. This is for `ACC launch --crew` only: when you open the crew chief
+yourself, in a terminal or a chat, you chose its model and nothing is checked.
 
 ## Two modes
 
@@ -92,17 +93,22 @@ The crew chief chooses at the start of every run:
 | --- | --- | --- |
 | When | `orca status --json` shows a running Orca | otherwise, or when you ask for it |
 | Where you run the crew chief | an Orca terminal of the project | any terminal, VS Code, any CLI |
-| Lanes | Orca worktrees, each a child of the crew chief worktree (`orca worktree create ... --parent-worktree <crew chief worktree selector>`) | `git worktree add ../<repo>-acc-<lane>` |
-| Drivers | `orca orchestration worker-start` or `orca terminal create` | `claude -p`, `codex exec` or `opencode run` in the background |
+| Lanes | Orca worktrees (`orca worktree create`), shown under the crew chief's own when it runs in a worktree of the project | `git worktree add ../<repo>-acc-<lane>` |
+| Drivers | `orca orchestration worker-start --spec-file <brief>` or `orca terminal create` | `claude -p`, `codex exec` or `opencode run` in the background |
 | Watching | Orca panel, `check --wait`, driver questions | process alive, new commits, changed files, `../<repo>-acc-logs/*.log` |
+
+In Orca mode a lane can also run on another machine whose Orca is paired with this
+one (`orca environment list`): its worktree is created there with `--environment
+<server>` and its driver started with `worker-start --on <server>`.
 
 Background drivers need self-contained briefs. Investigate inactivity using
 process status, commits and logs before considering a stop.
 
 ## Following a run
 
-Look for `acc-<slug>-<lane>-<job>-<role>[-<n>]` in Orca or under
-`../<repo>-acc-logs/` (brief, log, PID and review findings). The driver reports
+In Orca, each lane is a worktree `<slug>-<lane>` with its driver inside. Without
+Orca, look for `acc-<slug>-<lane>-<job>-<role>[-<n>]` under `../<repo>-acc-logs/`
+(brief, log, PID and review findings). The driver reports
 SHA, test command, result and outstanding issue in one worker_done or final log.
 The chief reports risk, pace, attempts, grades and the PR, then cleans up.
 
@@ -154,9 +160,11 @@ without `--project`. A model that is not in your `models.toml` is recorded, with
 a warning. Commands that read the ledger skip a line they cannot read as a
 grade and say how many on stderr; the line stays in the file.
 
-**How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, the
-cheapest tier wins (the higher score inside a tier). If none qualifies yet, it
-names the best score so far (a tie goes to the cheaper) and says "not proven
+**How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, it
+draws one at random from the cheapest tier, so that no single quota runs dry. If
+none qualifies yet, it names a model from your `models.toml` that has no grade for
+that kind of work, the cheapest tier first. Only when all of them have been tried
+does it name the best score so far (a tie goes to the cheaper) and say "not proven
 yet". `--max-cost` drops every model above that tier first.
 
 ## Scores on several machines
@@ -175,8 +183,9 @@ to bring grades together; without setup, nothing changes.
   concurrent appends safe. It uses the git access you already have; no token
   is asked for, stored or created. The repository must be private.
 - **One repository for everything.** `ACC sync` also carries
-  `jobs/<machine>/<YYYY-MM>.jsonl`: one summary line per run. The crew chief
-  writes it with `ACC summary` at delivery, before the logs folder goes:
+  `jobs/<machine>/<YYYY-MM>.jsonl`: one summary line per run that ACC launched
+  or that left a logs folder. The crew chief writes it with `ACC summary` at
+  delivery, before that folder goes:
   `id`, `maquina`, `repo`, `inicio`, `fim`, `minutos`, `rc`, `modelos_usados`
   (this machine's grades for the repo during the run), `vereditos_fiscal`
   (the last `VERDICT:` of each scrutineer), `erros` (lines in the `.log`
@@ -187,8 +196,8 @@ to bring grades together; without setup, nothing changes.
   `approved.json`, the import note in the logs folder and a launcher's
   `$CREW_CHIEF_SPEC_SHA256` do not all match; that variable set with no spec
   imported counts as a lost spec).
-  It runs at delivery in every run that opens or updates a pull request, and
-  only grades recorded before it count, so the crew chief grades first. When a
+  Any other run has no times or models to summarize, so it writes none. Only
+  grades recorded before it count, so the crew chief grades first. When a
   launcher sets `CREW_CHIEF_JOB_ID`, files older than its start (a folder left
   by an earlier run) are skipped; `--project owner/repo` also matches grades
   of `repo`.
@@ -298,8 +307,10 @@ Steering a run:
 - **Limit cost:** say "free models only" or "nothing above included"; the
   crew chief passes `--max-cost free|included|cheap|paid` to `ACC pick`.
 
-The twelve commands. `ACC` is `python -I .agents/skills/crew-chief/scripts/crew-chief.py`
-(or `.claude/skills/...`) in a project where the skill is installed:
+The fourteen commands. `ACC` is `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+(or `.claude/skills/...`) in a project where the skill is installed, and the same
+path under `~/` when it is installed for the whole machine. On Windows it is
+`python -I`:
 
 ```text
 ACC models [--json]            # your declared models, with their scores
@@ -324,11 +335,12 @@ Kinds: `code`, `tests`, `refactor`, `design`, `docs`, `research`,
 ## Install
 
 You need Python 3.11+, git, and at least one agent CLI (`claude`, `codex` or
-`opencode`). [Orca](https://github.com/stablyai/orca) is optional.
+`opencode`). [Orca](https://github.com/stablyai/orca) is optional. On Windows, type `python` where
+the commands below say `python3`.
 
 ```bash
 git clone --branch v0.18.0 https://github.com/pauloroos/agent-crew-chief
-python agent-crew-chief/install.py /path/to/project
+python3 agent-crew-chief/install.py /path/to/project
 ```
 
 No git? Download `agent-crew-chief-v0.18.0.zip` from the
@@ -344,11 +356,16 @@ unzip it and run `python install.py /path/to/project` from the unzipped folder.
 puts back a snippet whose markers you removed. Commit the installed files, so
 every lane worktree has the skills too.
 
+The chief always reads `SKILL.md`. The other files of the skill are opened when they
+apply: `pit-wall.md` (the method in detail), `spec-first.md` (a request that needs a
+spec or brings an approved one), `without-orca.md` (background mode) and `launcher.md`
+(`ACC launch`).
+
 For every repository on the machine at once (into `~/.claude`, `~/.agents`,
 `~/.gemini`; same `--no-superpowers` / `--no-ponytail` flags, plus `--dry-run`):
 
 ```bash
-python -I agent-crew-chief/skill/crew-chief/scripts/install_machine_wide.py
+python3 -I agent-crew-chief/skill/crew-chief/scripts/install_machine_wide.py
 ```
 
 Then tell your agent "ACC, do X".
@@ -358,7 +375,7 @@ Then tell your agent "ACC, do X".
 ```bash
 git -C agent-crew-chief fetch --tags
 git -C agent-crew-chief checkout v0.18.0
-python agent-crew-chief/install.py /path/to/project
+python3 agent-crew-chief/install.py /path/to/project
 ```
 
 The installer replaces its own copies and its snippet; files that differ only
@@ -393,9 +410,9 @@ project says how in `.crew-chief/smoke.toml`:
 start = "uv run uvicorn app.main:app --port {port}"   # {port}: a free port ACC picks
 ready = "/healthz"                                    # polled until it answers below 500
 env = { APP_ENV = "test" }
-routes = ["/", "/api/v1/items"]                        # each must answer below 500
-preview = "ssh host dev-rdl preview {repo} {branch}"   # optional: prints the preview URL last
-preview_teardown = "ssh host dev-rdl preview-apagar {repo} {branch}"
+routes = ["/", "/api/v1/items"]                        # each must answer below 400, or 401/403
+preview = "ssh host deploy preview {repo} {branch}"    # optional: prints the preview URL last
+preview_teardown = "ssh host deploy remove {repo} {branch}"
 preview_headers = { "CF-Access-Client-Id" = "$CF_ACCESS_CLIENT_ID" }
 
 [[screen]]

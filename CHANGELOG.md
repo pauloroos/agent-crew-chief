@@ -18,6 +18,14 @@ which keeps their full history, releases and changelog.
 - `ACC record` warns, in one line on stderr, when there is a `models.toml` and the graded model is not in it or is disabled there. The grade is recorded.
 - Security: `ACC smoke` no longer lets a branch or folder name run a command. Git accepts names such as `x;cmd`, and `{repo}` and `{branch}` go into the `preview` and `preview_teardown` shell commands. A name with anything but unaccented letters, digits and `. _ / + @ -`, or starting with `-`, now fails the preview stage and neither command runs.
 - One strange line in the ledger (a loose number, a byte that is not UTF-8) no longer breaks `score`, `pick`, `models`, `summary` and `sync`. It is skipped, a line on stderr says how many were, and nothing is removed from the file.
+- `ACC summary` also skips a line that is not UTF-8 in this machine's `jobs/<machine>/<YYYY-MM>.jsonl` instead of stopping. The line stays in the file.
+- Docs: only `ACC launch --crew` verifies the chief against `chief.toml`, and its script does it. A chief opened by a person or a chat has no such step: whoever opened it chose the model.
+- Docs: the `ACC` command is `python3 -I` (`python -I` on Windows), in the project's or the machine's skill folder, and the bash blocks of the README and the tutorial use `python3` too. The full command list is in the README, no longer required in `SKILL.md`.
+- Docs: dispatch in Orca mode is written the way it works. The driver brief goes in a file (`--spec-file`), Orca creates the Run itself, a lane is a child worktree only when the chief runs in a worktree of the project, and tab titles are optional. New: a lane on another machine whose Orca is paired (`--environment`, `--on`, `--no-parent`). A launched round creates the worktree and the brief the same way, and only starts and waits for the driver differently; the warning about OpenCode workers is for it only.
+- Docs: the chief runs `ACC summary` only after a launched run or one that left a logs folder. In any other run it wrote zero minutes and no models. The tutorial runs `ACC sync` when the skill does: at the start of a request and at the end.
+- Docs: `SKILL.md` is about a quarter shorter. The spec stage, the mode without Orca and the launcher moved to `spec-first.md`, `without-orca.md` and `launcher.md`, installed next to it, and step 0 says which sign in the request or the machine opens each one.
+- Docs: the README says how `pick` really chooses (a draw inside the cheapest proven tier, then a declared model not tried yet, then the best score), counts fourteen commands, and says a smoke route must answer below 400, or 401/403.
+- Docs: the cleanup in Orca mode deletes the merged lane branches too (`orca worktree rm --delete-branch`). Without the option Orca keeps them.
 
 ## [0.18.0] - 2026-11-22
 

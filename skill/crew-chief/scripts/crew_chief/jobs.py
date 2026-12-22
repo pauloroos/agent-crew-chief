@@ -42,9 +42,9 @@ def folder(machine: str) -> Path:
 def known_ids(machine: str) -> set[str]:
     ids = set()
     for path in folder(machine).glob("*.jsonl"):
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in path.read_bytes().splitlines():
             try:
-                ids.add(json.loads(line)["id"])
+                ids.add(json.loads(line.decode("utf-8"))["id"])
             except (ValueError, KeyError, TypeError):
                 continue
     return ids

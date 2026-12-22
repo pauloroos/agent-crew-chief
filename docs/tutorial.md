@@ -25,7 +25,8 @@ spec.
 - Optional: [Orca](https://github.com/stablyai/orca) running, for Orca mode.
 - Optional: the GitHub CLI `gh`, already logged in, to see a real pull request.
 
-Commands are the same in bash and PowerShell unless two blocks are shown.
+Commands are the same in bash and PowerShell unless two blocks are shown. On a Linux
+or macOS without a `python` command, type `python3` wherever this page says `python`.
 
 ## 1. Make a scratch project
 
@@ -38,7 +39,7 @@ mkdir -p ~/scratch && cp -R ~/acc/examples/hello-crew ~/scratch/hello-crew
 cd ~/scratch/hello-crew
 git init -b main
 git add . && git commit -m "Start hello-crew"
-python -m pytest -q
+python3 -m pytest -q
 ```
 
 ```powershell
@@ -59,15 +60,15 @@ Install, then commit the installed files so every lane worktree gets the
 skills too.
 
 ```bash
-python ~/acc/install.py .
-git add . && git commit -m "Install ACC 0.13.0"
-alias ACC='python -I .agents/skills/crew-chief/scripts/crew-chief.py'
+python3 ~/acc/install.py .
+git add . && git commit -m "Install ACC"
+alias ACC='python3 -I .agents/skills/crew-chief/scripts/crew-chief.py'
 ACC score --kind code
 ```
 
 ```powershell
 python $HOME\acc\install.py .
-git add .; git commit -m "Install ACC 0.13.0"
+git add .; git commit -m "Install ACC"
 function ACC { python -I .agents/skills/crew-chief/scripts/crew-chief.py @args }
 ACC score --kind code
 ```
@@ -87,11 +88,12 @@ Without a remote, the run stops at the merged local branch. Both are fine.
 
 ## 3. Open the crew chief
 
-Before opening the chief, configure [chief.toml](../README.md#authorize-the-chief)
-and verify that the host pins an authorized strong model without fallback on every
-start and resume. With `ACC launch --crew`, try returning `[]` from the probe in
-a sandbox. Expect one alert and `<id>.retry.json`, with no agent call until a
-verified route returns. The chief dispatches drivers directly.
+Here you open the chief yourself, so you choose its model: pick a strong one in
+your CLI. The chief dispatches drivers directly.
+
+Only `ACC launch --crew` needs [chief.toml](../README.md#authorize-the-chief). To see
+that check work, try returning `[]` from the probe in a sandbox. Expect one alert and
+`<id>.retry.json`, with no agent call until a verified route returns.
 
 - **Orca mode:** add `~/scratch/hello-crew` to Orca and open a terminal of the
   project in Orca. `orca status --json` there should show Orca running.
@@ -173,8 +175,8 @@ Watch the chief dispatch greet and cli directly in separate worktrees. Up to
 four independent lanes can run together. Changes to the same contract, a shared
 migration or dependent tasks run in sequence even when files differ.
 
-Use `orca terminal list --json` or inspect `../<repo>-acc-logs/` for
-`acc-<slug>-<lane>-<job>-driver`. Launched runs also expose `ACC runs <id>`.
+With Orca, open the lane's worktree (`<slug>-greet`, `<slug>-cli`) in the app. Without it,
+look in `../<repo>-acc-logs/` for `acc-<slug>-<lane>-<job>-driver`. Launched runs also expose `ACC runs <id>`.
 Expect one final report per driver with SHA, test command, result and remaining issue.
 
 ## 7. Review and scores
@@ -215,8 +217,9 @@ The crew chief merges both lanes into `acc/<slug>` with `--no-ff`, runs
   `gh pr view --web` opens it. Merge or close it yourself.
 - **without a remote:** stops on the merged local branch `acc/<slug>`.
 
-After the last grade and before cleaning up, it runs `ACC summary --job <slug>` (with `--pr <url>` when
-there is one), which adds one line about the run to
+If you started the run with `ACC launch`, or it left a logs folder (background mode does), it
+runs `ACC summary --job <slug>` (with `--pr <url>` when there is one) after the last grade and
+before cleaning up, which adds one line about the run to
 `~/.crew-chief/jobs/<machine>/<YYYY-MM>.jsonl`: times, models graded, the
 scrutineers' verdicts and error counts, never log text. Then it removes the
 lane worktrees, their branches and `../hello-crew-acc-logs/`.
@@ -311,7 +314,7 @@ once:
 ACC sync --init git@github.com:<you>/crew-chief-ledger.git
 ```
 
-Then, at the start of a request and after `ACC summary`:
+Then, at the start of a request and at the end, after the last grade and any `ACC summary`:
 
 ```text
 ACC sync

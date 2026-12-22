@@ -70,7 +70,7 @@ de preferência em `~/.crew-chief/chief.toml` (ou `$CREW_CHIEF_HOME/chief.toml`)
 Substitua os valores do exemplo.
 
 ```toml
-combo = "chefe-rdl"
+combo = "crew-chief"
 models = ["provider/strong-a", "provider/strong-b"]
 probe = ["/opt/team/check-route"]
 ```
@@ -84,8 +84,9 @@ No início e a cada retomada, o ACC verifica a rota e passa o ID concreto.
 Se a verificação falhar, inclusive por falta de configuração, o launcher mantém
 o pedido e a sessão, registra um aviso por indisponibilidade e grava o horário
 Unix da próxima tentativa em `<id>.retry.json`. Enquanto estiver ativo, tenta de
-novo em 60 segundos e dobra o intervalo até 15 minutos. Em uso interativo, o
-hospedeiro precisa aplicar a mesma política antes de chamar o ACC.
+novo em 60 segundos e dobra o intervalo até 15 minutos. Isso vale
+só para `ACC launch --crew`: quando você mesmo abre o chefe, num terminal ou num
+chat, o modelo foi escolha sua e nada é conferido.
 
 ## Dois modos
 
@@ -95,16 +96,21 @@ O chefe de equipe escolhe no começo de cada execução:
 | --- | --- | --- |
 | Quando | `orca status --json` mostra um Orca rodando | nos outros casos, ou quando você pede |
 | Onde você roda o chefe de equipe | num terminal do Orca no projeto | qualquer terminal, VS Code, qualquer CLI |
-| Trilhas | worktrees do Orca, cada uma filha da worktree do chefe de equipe (`orca worktree create ... --parent-worktree <worktree do chefe de equipe>`) | `git worktree add ../<repo>-acc-<trilha>` |
-| Pilotos | `orca orchestration worker-start` ou `orca terminal create` | `claude -p`, `codex exec` ou `opencode run` em segundo plano |
+| Trilhas | worktrees do Orca (`orca worktree create`), mostradas dentro da do chefe de equipe quando ele roda numa worktree do projeto | `git worktree add ../<repo>-acc-<trilha>` |
+| Pilotos | `orca orchestration worker-start --spec-file <pedido>` ou `orca terminal create` | `claude -p`, `codex exec` ou `opencode run` em segundo plano |
 | Acompanhamento | painel do Orca, `check --wait`, perguntas dos pilotos | processo vivo, commits novos, arquivos alterados, `../<repo>-acc-logs/*.log` |
+
+No modo Orca, uma trilha também pode rodar em outra máquina cujo Orca esteja pareado
+com este (`orca environment list`): a worktree é criada lá com `--environment
+<servidor>`, e o piloto é aberto com `worker-start --on <servidor>`.
 
 Pilotos em segundo plano precisam de instruções completas. Investigue a inatividade
 pelo estado do processo, commits e logs antes de considerar o encerramento.
 
 ## Acompanhar uma rodada
 
-Procure `acc-<slug>-<trilha>-<tarefa>-<papel>[-<n>]` no Orca ou na pasta
+No Orca, cada trilha é uma worktree `<slug>-<trilha>` com o piloto dentro. Sem o
+Orca, procure `acc-<slug>-<trilha>-<tarefa>-<papel>[-<n>]` na pasta
 `../<repo>-acc-logs/` (pedido, log, PID e achados da revisão). O piloto informa
 SHA, comando de teste, resultado e pendência em um worker_done ou no fim do log.
 O chefe relata risco, ritmo, tentativas, notas e PR e depois faz a limpeza.
@@ -158,10 +164,12 @@ sem `--project`. Um modelo que não está no seu `models.toml` é registrado, co
 aviso. Os comandos que leem o ledger pulam a linha que não conseguem ler como
 nota e dizem quantas foram na saída de erro; a linha continua no arquivo.
 
-**Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ganha
-a faixa mais barata (o score maior dentro da faixa). Se nenhum chegou lá
-ainda, ele aponta o melhor score até agora (empate vai para o mais barato) e
-avisa "not proven yet". `--max-cost` tira antes todo modelo acima daquela faixa.
+**Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ele
+sorteia um da faixa mais barata, para não esgotar a cota de um só. Se nenhum
+chegou lá ainda, aponta um modelo do seu `models.toml` sem nota naquele tipo de
+trabalho, começando pela faixa mais barata. Só quando todos já foram testados ele
+aponta o melhor score até agora (empate vai para o mais barato) e avisa "not proven
+yet". `--max-cost` tira antes todo modelo acima daquela faixa.
 
 ## Placar em várias máquinas
 
@@ -179,9 +187,9 @@ de juntar as notas; sem configuração, nada muda.
   acréscimos concorrentes seguros. Usa o acesso git que você já tem; nenhum
   token é pedido, guardado ou criado. O repositório precisa ser privado.
 - **Um repositório para tudo.** O `ACC sync` também leva
-  `jobs/<máquina>/<AAAA-MM>.jsonl`: uma linha de resumo por rodada. O chefe de
-  equipe grava essa linha com `ACC summary` na entrega, antes de a pasta de
-  logs sumir: `id`, `maquina`, `repo`, `inicio`, `fim`, `minutos`, `rc`,
+  `jobs/<máquina>/<AAAA-MM>.jsonl`: uma linha de resumo por rodada que o ACC
+  lançou ou que deixou pasta de logs. O chefe de equipe grava essa linha com
+  `ACC summary` na entrega, antes de essa pasta sumir: `id`, `maquina`, `repo`, `inicio`, `fim`, `minutos`, `rc`,
   `modelos_usados` (as notas desta máquina para o repo durante a rodada),
   `vereditos_fiscal` (o último `VERDICT:` de cada fiscal), `erros` (linhas
   dos `.log` que falam de cota, 429, timeout ou `outside_write`), `pr_url`,
@@ -191,7 +199,7 @@ de juntar as notas; sem configuração, nada muda.
   `approved.json`, a nota de importação na pasta de logs e o
   `$CREW_CHIEF_SPEC_SHA256` de um lançador não batem todos; essa variável
   definida sem spec importada conta como spec perdida).
-  Ele roda na entrega em toda rodada que abre ou atualiza um PR, e só contam
+  Qualquer outra rodada não tem horário nem modelo para resumir, então não grava. Só contam
   as notas gravadas antes dele, por isso o chefe de equipe dá as notas
   primeiro. Quando um lançador define `CREW_CHIEF_JOB_ID`, arquivos mais
   antigos que o início dele (pasta deixada por uma rodada anterior) são
@@ -304,8 +312,10 @@ Conduzindo uma execução:
 - **Limitar custo:** diga "só modelos grátis" ou "nada acima de included"; o
   chefe de equipe passa `--max-cost free|included|cheap|paid` para o `ACC pick`.
 
-Os doze comandos. `ACC` é `python -I .agents/skills/crew-chief/scripts/crew-chief.py`
-(ou `.claude/skills/...`) num projeto com a skill instalada:
+Os catorze comandos. `ACC` é `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+(ou `.claude/skills/...`) num projeto com a skill instalada, e o mesmo caminho
+dentro de `~/` quando ela está instalada na máquina toda. No Windows é
+`python -I`:
 
 ```text
 ACC models [--json]            # seus modelos declarados, com as notas deles
@@ -330,11 +340,12 @@ Tipos: `code`, `tests`, `refactor`, `design`, `docs`, `research`,
 ## Instalar
 
 Você precisa de Python 3.11+, git e pelo menos um CLI de agente (`claude`,
-`codex` ou `opencode`). O [Orca](https://github.com/stablyai/orca) é opcional.
+`codex` ou `opencode`). O [Orca](https://github.com/stablyai/orca) é opcional. No
+Windows, digite `python` onde os comandos abaixo dizem `python3`.
 
 ```bash
 git clone --branch v0.18.0 https://github.com/pauloroos/agent-crew-chief
-python agent-crew-chief/install.py /caminho/do/projeto
+python3 agent-crew-chief/install.py /caminho/do/projeto
 ```
 
 Sem git? Baixe `agent-crew-chief-v0.18.0.zip` das
@@ -350,11 +361,15 @@ e `.gemini/skills/`, e põe um trecho curto entre
 recoloca um trecho cujos marcadores você removeu. Faça commit dos arquivos
 instalados, para todo worktree de trilha ter as skills também.
 
+O chefe lê sempre o `SKILL.md`. Os outros arquivos da skill são abertos quando servem:
+`pit-wall.md` (o método em detalhe), `spec-first.md` (pedido que precisa de spec ou traz
+uma aprovada), `without-orca.md` (modo segundo plano) e `launcher.md` (`ACC launch`).
+
 Para todos os repositórios da máquina de uma vez (em `~/.claude`, `~/.agents`,
 `~/.gemini`; as mesmas flags `--no-superpowers` / `--no-ponytail`, mais `--dry-run`):
 
 ```bash
-python -I agent-crew-chief/skill/crew-chief/scripts/install_machine_wide.py
+python3 -I agent-crew-chief/skill/crew-chief/scripts/install_machine_wide.py
 ```
 
 Depois é só dizer ao seu agente "ACC, faz X".
@@ -364,7 +379,7 @@ Depois é só dizer ao seu agente "ACC, faz X".
 ```bash
 git -C agent-crew-chief fetch --tags
 git -C agent-crew-chief checkout v0.18.0
-python agent-crew-chief/install.py /caminho/do/projeto
+python3 agent-crew-chief/install.py /caminho/do/projeto
 ```
 
 O instalador troca as próprias cópias e o próprio trecho; arquivos que só

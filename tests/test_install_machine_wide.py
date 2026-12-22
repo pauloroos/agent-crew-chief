@@ -67,6 +67,10 @@ def test_installs_to_all_four_cli_paths(tmp_path):
     assert (gemini_skill / "SKILL.md").is_file(), f"Gemini skill not found at {gemini_skill}"
     assert (gemini_skill / "scripts" / "crew-chief.py").is_file()
 
+    for skill in (claude_skill, agents_skill, gemini_skill):
+        for name in ("pit-wall", "spec-first", "without-orca", "launcher"):
+            assert (skill / f"{name}.md").is_file(), (skill, name)
+
     # Check GEMINI.md reference exists
     gemini_md = home / "GEMINI.md"
     assert gemini_md.is_file(), f"GEMINI.md not found at {gemini_md}"
