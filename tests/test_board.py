@@ -310,7 +310,7 @@ def test_the_data_block_has_the_jobs_oldest_first_with_these_fields_only(ledger_
     secret = {"job": "zz-title-marker", "note": "zz-note-marker", "lane": "zz-lane-marker",
               "machine": "zz-machine-marker", "agent": "zzagentq", "ref": "zz-ref-marker"}
     _raw(
-        _line(**{**secret, "at": "2026-03-05T09:30:00.250000+00:00", "model": "zzagentq:omni/x/Hy4-Flash",
+        _line(**{**secret, "at": "2026-03-05T09:30:00.250000+00:00", "model": "zzagentq:prov/x/Model-A",
                  "effort": "high", "returns": 2, "causes": ["brief", "rule"], "minutes": 12.5, "score": 71}),
         _line(**{**secret, "at": "2026-03-04T23:00:00-04:00", "project": "api", "kind": "tests",
                  "model": "omni/x/Model-B", "cost": "paid", "outcome": "fail", "score": 20, "returns": 0,
@@ -330,7 +330,7 @@ def test_the_data_block_has_the_jobs_oldest_first_with_these_fields_only(ledger_
         _job("2026-03-02T08:00:00+00:00", cost="included"),
         _job("2026-03-05T03:00:00+00:00", ok=False, returns=0, cost="paid", model="model-b", project="api",
              kind="tests", minutes=0, score=20),
-        _job("2026-03-05T09:30:00+00:00", returns=2, causes=("brief", "rule"), model="hy4-flash (high)",
+        _job("2026-03-05T09:30:00+00:00", returns=2, causes=("brief", "rule"), model="model-a (high)",
              minutes=12.5, score=71),
     ]
     page = _page(ledger_home)
