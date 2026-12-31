@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from crew_chief import __version__
+from crew_chief import __version__, ledger
 from crew_chief.cli import _parser
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +62,7 @@ def test_skill_md_says_when_to_open_each_file_that_left_it():
 
 
 def test_version_is_current_and_changelog_has_its_section():
-    assert __version__ == "0.19.0"
+    assert __version__ == "0.20.0"
     text = _read(CHANGELOG)
     current_section = text.split(f"## [{__version__}]", 1)[1].split("\n## [", 1)[0]
     assert current_section.strip()
@@ -210,3 +210,89 @@ def test_direct_driver_contract_and_safe_relay():
     for condition in ("dispatch is terminal", "belongs exclusively", "branch and base"):
         assert wall.index(condition) < reset
     assert "one Relay per job" in wall and "one pit stop per attempt" in wall
+
+
+def _flat(path: Path) -> str:
+    """The text with its line breaks and indentation as single spaces."""
+    return " ".join(_read(path).split())
+
+
+def _section(path: Path, heading: str) -> str:
+    return " ".join(_read(path).split(f"\n{heading}", 1)[1].split("\n## ", 1)[0].split())
+
+
+INTERVIEW = (
+    "Read the request and the code, and look up every fact yourself: a file, a field, a rule, the shape of the "
+    "real data. Ask the person only for decisions that change what gets built, in **rounds**: up to 5 questions "
+    "per round, up to 3 rounds. A round holds only what can be answered now; a question that hangs on another "
+    "answer waits for the next round. Give each question the answer you recommend and why, worded so that "
+    '"yes" accepts it. Stop as soon as nothing still open would change the result; what you assumed goes in '
+    '`spec.md`, under Assumptions. On "decide for me", or with nobody to approve (`CREW_CHIEF_JOB_ID` set) and '
+    "no spec: ask nothing, write the assumptions in `spec.md`, no stop in item 5."
+)
+
+
+def test_the_interview_runs_in_rounds_and_keeps_its_assumptions():
+    text = _flat(SPEC_FIRST)
+    assert f"1. {INTERVIEW} 2. " in text
+    assert "show the spec summary, the assumptions, risk/pace and lanes" in text
+    assert "\n## Assumptions\n" in _read(SKILL_MD.parent / "templates" / "spec" / "spec.md")
+
+
+def test_the_chief_checks_the_brief_and_writes_what_it_assumes():
+    step = _section(SKILL_MD, "## 3. Dispatch")
+    sentence = ("Before you dispatch, check in the code every fact the brief states (a file, a field, a rule, the "
+                "shape of the real data) and write in it what you are assuming.")
+    assert sentence in step.split("`templates/driver.md`", 1)[1]
+    assert "Assumptions" in _read(SKILL_MD.parent / "templates" / "driver.md")
+    stint = _read(SKILL_MD.parent / "pit-wall.md").split("\n## Stint", 1)[1].split("\n## ", 1)[0]
+    assert "\n- **Assumptions**" in stint
+
+
+def test_one_grade_per_job_with_returns_and_cause():
+    step = _section(SKILL_MD, "## 5. Verify and grade")
+    assert "--returns <n> --cause <a,b>" in step
+    assert ("Record each driver and reviewer once, when you accept the job or give up on it. `--returns` is how "
+            "many times you sent the job back after the driver said it was done (0 = never; what you fixed "
+            "yourself does not count) and `--cause` is what was wrong, from the list in `ACC record --help`.") in step
+    assert "correction and reviewer once" not in step
+    wall = _flat(SKILL_MD.parent / "pit-wall.md")
+    assert ("It is the same job: inspect the diff, repeat the check and only then record one grade, with "
+            "`--returns 1 --cause <why>`.") in wall
+    assert "Record a separate grade" not in wall and "pit stop 1" not in wall
+    grades = _section(SKILL_MD.parent / "templates" / "race-engineer.md", "## Recording grades")
+    command = grades.split("```", 2)[1]
+    assert "--returns" in command and "--cause" in command
+
+
+def test_the_skill_ends_the_report_with_the_board_and_answers_with_it():
+    step = _section(SKILL_MD, "## 6. Deliver")
+    assert "end it with the last line of `ACC board`" in step and "page" in step
+    rules = _read(SKILL_MD).split("\n## Rules", 1)[1].split("\n- ")
+    (rule,) = [" ".join(item.split()) for item in rules if "ACC board" in item]
+    for phrase in ("`ACC board`", "last line", "--open", "--serve", "never"):
+        assert phrase in rule, phrase
+    description = _read(SKILL_MD).split("\ndescription: ", 1)[1].split("\n", 1)[0]
+    assert description.endswith("Use for ACC, crew chief, the model scoreboard or requests to compare coding agents.")
+
+
+def test_readmes_describe_the_board_the_new_options_and_the_causes():
+    for path, count in ((README, "The fifteen commands"), (README_PT, "Os quinze comandos")):
+        text = _read(path)
+        for phrase in (count, "ACC board", "--demo", "--open", "--serve", "--returns", "--cause", "grilling",
+                       "mattpocock/skills", "assets/board.png", *(f"`{cause}`" for cause in ledger.CAUSES)):
+            assert phrase in text, (path.name, phrase)
+        credit = [part for part in text.split("\n\n") if "mattpocock/skills" in part]
+        assert any("grilling" in part and "MIT" in part for part in credit), path.name
+
+
+def test_the_picture_of_the_board_is_a_small_png():
+    picture = ROOT / "assets" / "board.png"
+    assert picture.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert picture.stat().st_size <= 250 * 1024
+
+
+def test_tutorials_show_the_board():
+    for path in TUTORIALS:
+        assert "ACC board" in _read(path), path.name
+    assert "ACC board" in _read(CHANGELOG)
