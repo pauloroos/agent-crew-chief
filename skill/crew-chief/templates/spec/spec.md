@@ -21,6 +21,10 @@
 
 - [What should happen when ...?]
 
+## Assumptions
+
+- [What was decided without asking, and what changes if it is wrong.]
+
 ## Requirements
 
 - **FR-001**: [What the system must do, testable on its own.]
