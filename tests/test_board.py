@@ -147,7 +147,7 @@ const results = vm.runInContext(
 const offset = new Date(2026, 0, 15).getTimezoneOffset();
 process.stdout.write(JSON.stringify({results: JSON.parse(results), notFunctions, offset}));
 """
-OFFSETS = {"UTC": 0, "America/Manaus": 240, "America/New_York": 300}
+OFFSETS = {"UTC": 0, "America/La_Paz": 240, "America/New_York": 300}
 
 
 @pytest.fixture
@@ -954,13 +954,13 @@ def test_the_step_follows_the_whole_span(calc):
     assert (row["minutes"], row["score"]) == (20, 80)
 
 
-def test_a_day_is_the_readers_day_in_manaus(calc):
+def test_a_day_is_the_readers_day_west_of_utc(calc):
     # UTC-4: 02:00 UTC on Monday the 2nd is still Sunday evening, the 1st
     near = [_job("2026-03-02T02:00:00+00:00", returns=0), _job("2026-03-02T04:30:00+00:00", returns=1),
             _job("2026-03-04T03:59:59+00:00")]
     weeks = near + [_job("2026-04-10")]
     months = [_job("2025-09-01T02:00:00+00:00", returns=0), _job("2026-04-01T02:00:00+00:00", returns=0)]
-    days, by_week, by_month = calc("America/Manaus", [
+    days, by_week, by_month = calc("America/La_Paz", [
         ["boardStats", near, {}, "2026-03-02"],
         ["boardStats", weeks, {}, ""],
         ["boardStats", months, {}, ""],
