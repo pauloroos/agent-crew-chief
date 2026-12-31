@@ -8,6 +8,26 @@ Versions up to 0.4.4 were developed in the repository now archived as
 [`agent-crew-chief-legacy`](https://github.com/pauloroos/agent-crew-chief-legacy),
 which keeps their full history, releases and changelog.
 
+## [0.20.0] - 2026-12-31
+
+### Added
+- **`ACC board`: the scoreboard as a page.** It writes `board.html` next to the ledger and prints its path and a one-line summary. The page has filters by project, kind and cost, the deliveries per day, week or month, why jobs came back, a before and after for a day you choose (Fisher's exact test says whether luck explains the difference) and the models, with the jobs they did not deliver. English and Portuguese, light and dark. One file, no network, no model involved, and never the title or the note of a job.
+- `ACC board --demo` writes `board-demo.html` with sample data, `--open` opens the page, and `--serve [port]` shows it at `127.0.0.1` only, until Ctrl+C.
+- When `board.html` exists, `ACC record`, `merge`, `import` and `sync` rewrite it, under the ledger's lock. A failure there is one line on stderr: the grade is saved and the old page stays.
+- `ACC record --returns <n>` (how many times the job was sent back after the driver said it was done) and `--cause <a,b>` (what was wrong, from a list of thirteen; another word is accepted).
+
+### Changed
+- `ACC record` writes the cost of `models.toml` when the model is listed there, even with another `--cost`, and says so on stderr. The same model with different costs in the ledger could change what `pick` calls cheap.
+- `ACC record --project` keeps the last part of a path or of `owner/repo`, so one project no longer shows up under two names.
+- The secret filter of the ledger also goes through text inside lists.
+- The interview before a spec runs in rounds: up to 3, of up to 5 questions, each with a recommended answer, and only for decisions. The chief looks up the facts itself. The idea comes from `grilling`, of [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
+- What the chief assumed is written down: in `spec.md` (new Assumptions section) and shown at the approval stop, and in each driver brief, after checking in the code the facts the brief states.
+- A correction is the same job. The chief records one grade when it accepts the job or gives up on it, with `--returns` and `--cause`, instead of a second grade for the pit stop.
+- The final report ends with the last line of `ACC board`, and the skill answers "how are the models doing" with it.
+
+### Fixed
+- On Windows, a ledger lock that another process is deleting counts as busy for a few seconds instead of stopping the command with a permission error.
+
 ## [0.19.0] - 2026-12-22
 
 ### Changed

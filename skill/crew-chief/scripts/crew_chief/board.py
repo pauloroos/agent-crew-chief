@@ -50,7 +50,7 @@ def _when(value) -> datetime | None:
 
 
 def _model(entry: dict) -> str:
-    """``opencode:omni/x/Hy4-Flash`` is ``hy4-flash``, with its effort."""
+    """``opencode:provider/x/Model-A`` is ``model-a``, with its effort."""
     name = ledger.clean_model(entry.get("agent"), entry.get("model"))
     name = _text(name.split("/")[-1].lower() if isinstance(name, str) else None)
     effort = entry.get("effort")
