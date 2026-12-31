@@ -84,7 +84,8 @@ footer{color:var(--muted);font-size:13px;margin-top:16px}
   .models td,.models td.wide{display:flex;flex-direction:column;justify-content:space-between;width:auto;min-width:0;padding:0;border:0;text-align:right;white-space:normal}.models td:first-child{grid-column:1/-1;text-align:left;font-weight:620}
   .models td:not(:first-child)::before{content:attr(data-name);color:var(--muted);font-size:12px;line-height:1.25}.models td.wide>div{display:block}.models td .track{display:none}}
 @media (min-width:2400px){main{max-width:none}.grid{grid-template-columns:repeat(20,minmax(0,1fr))}.number{grid-column:span 5}.periods,.models{grid-column:span 6}
-  .many{grid-template-rows:auto 1fr auto}.many .number{grid-column:span 3}.many .reasons{grid-column:span 6}.many .compare{grid-column:span 12}.many .models{grid-column:13/span 8;grid-row:1/span 3}.many .sides{grid-template-columns:auto minmax(0,1fr)}}
+  .many{grid-template-rows:auto 1fr auto}.many .number{grid-column:span 3}.many .reasons{grid-column:span 6}.many .compare{grid-column:span 12}.many .models{grid-column:13/span 8;grid-row:1/span 3}.many .sides{grid-template-columns:auto minmax(0,1fr)}
+  .many .models .scroll{max-height:760px;overflow-y:auto}.many .models table{border-collapse:separate;border-spacing:0}.many .models th{position:sticky;top:0;background:var(--card)}.many .models :is(th,td):last-child{padding-right:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -308,6 +309,7 @@ function grow(e, side, key, size) {
 function meter(key, first, known) {
   const track = make("div", "track"), bar = make("b");
   grow(bar, "width", key, known ? (100 * first) / known + "%" : "0%");
+  if (!known) track.style.visibility = "hidden";  // an empty bar would read as 0%
   track.append(bar);
   return track;
 }
