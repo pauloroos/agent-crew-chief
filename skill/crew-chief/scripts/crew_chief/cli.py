@@ -1,5 +1,5 @@
-"""``crew-chief.py``: record a graded job, show the scores, pick a model, summarize a run, merge a ledger, sync it,
-import 0.6 grades, import an approved spec."""
+"""``crew-chief.py``: record a graded job, show the scores, pick a model, write the scoreboard page, summarize a run,
+merge a ledger, sync it, import 0.6 grades, import an approved spec."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import __version__, jobs, launch, ledger, models, score, smoke, specs, sync
+from . import __version__, board, jobs, launch, ledger, models, score, smoke, specs, sync
 
 
 def _project_name() -> str:
@@ -55,6 +55,13 @@ def _project_value(text: str | None) -> str | None:
     return None if name in ("", ".", "..") else name
 
 
+def _port_value(text: str) -> int:
+    value = int(text)
+    if not 0 <= value <= 65535:
+        raise argparse.ArgumentTypeError("a port goes from 0 to 65535")
+    return value
+
+
 #: Below this a job is "wrong, broken or nothing" (pit-wall.md): never a pass.
 PASS_MIN = 40
 
@@ -96,6 +103,12 @@ def _parser() -> argparse.ArgumentParser:
     pick.add_argument("--exclude", action="append", default=[],
                       help="an executor to skip, e.g. codex:m (repeatable)")
     pick.add_argument("--json", action="store_true")
+
+    page = commands.add_parser("board", help="the scoreboard as a page: writes board.html next to the ledger")
+    page.add_argument("--demo", action="store_true", help="write board-demo.html with sample data instead")
+    page.add_argument("--open", action="store_true", help="open it in the browser")
+    page.add_argument("--serve", nargs="?", type=_port_value, const=board.PORT, metavar="PORT",
+                      help=f"show it to this computer only, until Ctrl+C (default {board.PORT}; 0 picks a free port)")
 
     merged = commands.add_parser("merge", help="copy the grades of another ledger file")
     merged.add_argument("file", type=Path)
@@ -478,7 +491,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"recorded {score.executor(entry)} {args.kind} {args.outcome} {args.score}")
         if warning:
             print(warning, file=sys.stderr)
+        board.refresh()
         return 0
+
+    if args.command == "board":
+        return board.main(args.demo, args.open, args.serve)
 
     if args.command == "score":
         rows = score.table(ledger.read(), args.kind, args.project)
@@ -598,6 +615,7 @@ def main(argv: list[str] | None = None) -> int:
             print(exc, file=sys.stderr)
             return 2
         print(f"merged {new} new grades from {args.file} ({already} already here)")
+        board.refresh()
         return 0
 
     if args.command == "summary":
@@ -629,7 +647,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "sync":
-        return sync.main(args.init)
+        code = sync.main(args.init)
+        board.refresh()  # also after a failed push: the grades that came in are here
+        return code
 
     if args.command in ("launch", "runs", "compare"):
         return _runs(args)
@@ -649,4 +669,5 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{project}: no docs/crew-chief/jobs folder")
         return 2
     print(f"imported {ledger.import_v06(project)} grades from {project.name} into {ledger.ledger_path()}")
+    board.refresh()
     return 0

@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Agent Crew Chief scoreboard</title>
+<style>
+:root{color-scheme:light dark;--text:light-dark(#171717,#efefef);--card:light-dark(#fff,#191919);--muted:light-dark(#666,#9c9c9c);--line:light-dark(#e2e2e2,#303030);
+  --first:light-dark(#257de0,#338ced);--back:light-dark(#f47230,#e76624);--unknown:#8a8a8a;--track:light-dark(#dcebfb,#1d3047);--grid:light-dark(#ececec,#2a2a2a);--base:light-dark(#c2c2c2,#474747)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:light-dark(#f9f9f9,#101011);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
+main{max-width:2200px;margin:0 auto;padding:24px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:20px}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:15px;font-weight:620;margin:0 0 14px}
+.when{color:var(--muted);margin:4px 0 0}
+.demo{margin:0 0 16px;padding:10px 14px;border:1px solid var(--back);border-radius:10px;background:var(--card);font-weight:620}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;min-width:0;max-width:100%}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0;max-width:100%}
+select,input,button{font:inherit;font-size:14px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 10px;height:36px;max-width:100%}
+select{min-width:130px;text-overflow:ellipsis}
+button{cursor:pointer}
+:focus-visible,input:focus-within{outline:2px solid var(--first);outline-offset:2px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.number{grid-column:span 3}.periods{grid-column:span 7}.reasons{grid-column:span 5}.compare,.models{grid-column:span 12}
+.periods,.reasons,.compare{display:flex;flex-direction:column}
+.number p{margin:0;color:var(--muted)}
+.number strong{display:block;font-size:34px;line-height:1.15;font-weight:650;letter-spacing:-.02em;margin:6px 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px;color:var(--muted);font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.plot{position:relative;flex:1 0 200px;margin-left:30px}
+.plot hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid var(--grid)}
+.plot hr.zero{border-color:var(--base)}
+.tick{position:absolute;right:100%;margin-right:8px;transform:translateY(-50%);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.columns{position:absolute;inset:0;display:flex}
+.column{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-radius:6px;min-width:0}
+.column:hover,.column:focus-visible{background:var(--grid)}
+.column:focus-visible{outline-offset:-2px}
+.column b{display:block;width:min(24px,62%);transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.column b:first-child{border-radius:4px 4px 0 0}
+.axis{position:relative;height:18px;margin:6px 0 0 30px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:12px;align-items:center;padding:5px 0;border-radius:6px}
+.row>span:first-child{overflow-wrap:anywhere}
+.bar{display:flex;align-items:center;gap:8px}
+.bar b{display:block;height:14px;border-radius:0 4px 4px 0;min-width:2px;background:var(--back);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+em{font-style:normal;font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:13px;margin:12px 0 0;overflow-wrap:anywhere}
+.sides{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 32px;align-items:center}
+.meter{display:grid;grid-template-columns:60px minmax(0,1fr) 128px;gap:12px;align-items:center;padding:6px 0}
+.track{height:10px;border-radius:5px;background:var(--track);overflow:hidden}
+.track b{display:block;height:100%;border-radius:5px;background:var(--first);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.meter em{color:var(--muted)}.meter em strong{color:var(--text);font-weight:620}
+.verdict{margin:10px 0 0}
+.scroll{overflow-x:auto;border-radius:6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 0 8px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:12.5px;line-height:1.3;white-space:normal;vertical-align:bottom}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+.models td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:130px}
+th.wide,td.wide{text-align:right;width:26%;min-width:120px}
+td.wide>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:10px;align-items:center}
+details{margin-top:12px}summary{cursor:pointer;color:var(--muted);font-size:13px;border-radius:4px;width:max-content}
+details .scroll{margin-top:8px;max-height:300px;overflow-y:auto}details th{position:sticky;top:0;background:var(--card)}
+#empty p{margin:0 0 10px}
+.empty{color:var(--muted);margin:0}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
+footer{color:var(--muted);font-size:13px;margin-top:16px}
+.tip{position:fixed;z-index:9;pointer-events:none;background:light-dark(#fff,#222);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.16);opacity:0;transition:opacity .12s;max-width:260px;overflow-wrap:anywhere}
+.tip p{margin:0 0 4px;color:var(--muted)}.tip div{display:flex;align-items:center;gap:8px}.tip i{width:12px;height:3px;border-radius:2px}
+@media (min-width:1700px){.periods,.reasons,.compare{grid-column:span 4}.sides{grid-template-columns:1fr;gap:24px}
+  .meter{grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;padding:0 0 18px}.meter .track{grid-column:1/-1;grid-row:2;height:14px;border-radius:7px}.meter em strong{font-size:24px;letter-spacing:-.01em}.verdict{margin:0}}
+@media (max-width:860px){main{padding:16px}.number{grid-column:span 6}.periods,.reasons{grid-column:span 12}.number strong{font-size:28px}}
+@media (max-width:560px){.sides{grid-template-columns:1fr}.row{grid-template-columns:1fr;gap:4px}.filters{width:100%}.filters label{flex:1 1 120px}select{min-width:0;width:100%}.meter{grid-template-columns:52px minmax(0,1fr) 104px}
+  details th,details td{padding-left:8px}
+  .models thead{display:none}.models tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.models tr:first-child{padding-top:0}.models tr:last-child{border-bottom:0}
+  .models td,.models td.wide{display:flex;flex-direction:column;justify-content:space-between;width:auto;min-width:0;padding:0;border:0;text-align:right;white-space:normal}.models td:first-child{grid-column:1/-1;text-align:left;font-weight:620}
+  .models td:not(:first-child)::before{content:attr(data-name);color:var(--muted);font-size:12px;line-height:1.25}.models td.wide>div{display:block}.models td .track{display:none}}
+@media (min-width:2400px){main{max-width:none}.grid{grid-template-columns:repeat(20,minmax(0,1fr))}.number{grid-column:span 5}.periods,.models{grid-column:span 6}
+  .many{grid-template-rows:auto 1fr auto}.many .number{grid-column:span 3}.many .reasons{grid-column:span 6}.many .compare{grid-column:span 12}.many .models{grid-column:13/span 8;grid-row:1/span 3}.many .sides{grid-template-columns:auto minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <p class="demo" id="demo" data-text="demo" hidden></p>
+  <header>
+    <div><h1 data-text="title"></h1><p class="when" id="when"></p></div>
+    <div class="filters">
+      <label><span data-text="project"></span><select id="project"></select></label>
+      <label><span data-text="kind"></span><select id="kind"></select></label>
+      <label><span data-text="cost"></span><select id="cost"></select></label>
+      <button type="button" id="language"></button>
+    </div>
+  </header>
+  <section class="card" id="empty" hidden><p data-text="empty"></p><code>ACC record --kind code --agent &lt;agent&gt; --model &lt;model&gt; --outcome pass --score 85 --returns 0</code></section>
+  <div class="grid" id="board">
+    <section class="card number"><p data-text="delivered"></p><strong id="n1"></strong><p id="s1"></p></section>
+    <section class="card number"><p data-text="ready"></p><strong id="n2"></strong><p id="s2"></p></section>
+    <section class="card number"><p data-text="perJob"></p><strong id="n3"></strong><p id="s3"></p></section>
+    <section class="card number"><p data-text="freeModel"></p><strong id="n4"></strong><p id="s4"></p></section>
+    <section class="card periods"><h2 id="step"></h2>
+      <p class="legend" id="legend"></p>
+      <div class="plot" id="plot"></div><div class="axis" id="axis" aria-hidden="true"></div>
+      <details><summary data-text="asTable"></summary><div class="scroll" tabindex="0" role="region" id="periodsBox"><table id="periods"></table></div></details></section>
+    <section class="card reasons"><h2 data-text="reasons"></h2><div id="reasons"></div><p class="note" id="reasonsNote"></p></section>
+    <section class="card compare"><h2 data-text="compare"></h2><div class="sides"><label><span data-text="changedOn"></span><input type="date" id="cut" required></label><div><div id="sides"></div><p class="verdict" id="verdict" role="status"></p></div></div></section>
+    <section class="card models"><h2 data-text="models"></h2><div class="scroll" tabindex="0" role="region" id="modelsBox"><table id="models"></table></div><p class="note" id="rest"></p></section>
+  </div>
+  <footer id="footer"></footer>
+</main>
+<div class="tip" id="tip" aria-hidden="true"></div>
+<script type="application/json" id="board-data">__BOARD_DATA__</script>
+<script type="application/json" id="board-text">
+{"en": {
+  "title": "Agent Crew Chief scoreboard", "span": "{from} to {to}", "other": "Português",
+  "demo": "Sample data: made-up projects, models and numbers.",
+  "empty": "No graded jobs yet. Record the first one with this command:",
+  "project": "Project", "kind": "Kind", "cost": "Cost", "all": "All", "unset": "Not recorded",
+  "delivered": "Jobs delivered", "undelivered": "{n} more not delivered", "noUndelivered": "none was left undelivered", "none": "No jobs in this selection.",
+  "ready": "Ready the first time", "perJob": "Returns per job", "freeModel": "Done by a free model",
+  "of": "{a} of {b}", "total": "{n} in total", "left": "{n} without returns recorded", "howReturns": "Record them with ACC record --returns",
+  "steps": {"day": "Deliveries per day", "week": "Deliveries per week", "month": "Deliveries per month"},
+  "starts": {"day": "Day", "week": "Week of", "month": "Month"}, "weekOf": "Week of {day}",
+  "first": "Ready the first time", "back": "Came back", "unknown": "Not recorded", "deliveredShort": "Delivered", "asTable": "See as a table",
+  "reasons": "Why they came back", "reasonsNote": "A job can have more than one reason.", "moreReasons": "Also: {list}.",
+  "noReturns": "No returns in this selection.", "noCauses": "{n} came back with no reason recorded. Record it with ACC record --cause.", "ofBack": "of the {n} that came back",
+  "compare": "Before and after a change", "changedOn": "Changed on", "before": "Before", "after": "After", "ofN": " of {n}",
+  "pickDay": "Pick a day from {from} to {to}.", "oneSide": "One side has no jobs with returns recorded, so there is nothing to compare.",
+  "better": "Better: a difference like this is rarely luck ({n} in 100).", "worse": "Worse: a difference like this is rarely luck ({n} in 100).", "lessThanOne": "less than 1",
+  "noProof": "No change that can be proved: by luck alone, a difference like this shows up {n} times in 100.",
+  "models": "Models", "model": "Model", "notDelivered": "Not delivered", "returns": "Returns per job", "minutes": "Minutes", "score": "Score",
+  "rest": "Not in the table, with fewer than 3 delivered: {list}.", "restFailed": "{model} ({n} not delivered)",
+  "footNotJobs": "Reviews and coordination are not counted.", "footLive": "The page is rewritten at every new grade.", "footWritten": "Written on {when}.",
+  "costs": {"free": "Free", "included": "In a plan", "cheap": "Cheap", "paid": "Paid"},
+  "kinds": {"code": "Code", "tests": "Tests", "refactor": "Refactor", "design": "Design", "docs": "Docs", "research": "Research", "diagnosis": "Diagnosis", "data": "Data"},
+  "causes": {"brief": "Incomplete or wrong request", "missed": "Part of the request was missing", "screen": "Look of the screen", "polish": "Finishing", "real-data": "Failed only with real data",
+    "regression": "Broke what worked", "bloat": "Too much code", "rule": "Broke a rule", "after-merge": "Showed up after the merge", "stopped": "Stopped halfway",
+    "provider": "Provider went down", "tooling": "Machine or tool", "external": "Waited for someone else"}
+}, "pt": {
+  "title": "Placar do Agent Crew Chief", "span": "{from} a {to}", "other": "English",
+  "demo": "Dados de exemplo: projetos, modelos e números inventados.",
+  "empty": "Nenhum trabalho com nota ainda. Grave o primeiro com este comando:",
+  "project": "Projeto", "kind": "Tipo", "cost": "Custo", "all": "Todos", "unset": "Sem registro",
+  "delivered": "Trabalhos entregues", "undelivered": "mais {n} sem entrega", "noUndelivered": "nenhum ficou sem entrega", "none": "Nenhum trabalho nesta seleção.",
+  "ready": "Prontos de primeira", "perJob": "Devoluções por trabalho", "freeModel": "Feitos por modelo gratuito",
+  "of": "{a} de {b}", "total": "{n} no total", "left": "{n} sem anotação", "howReturns": "Anote com ACC record --returns",
+  "steps": {"day": "Entregas por dia", "week": "Entregas por semana", "month": "Entregas por mês"},
+  "starts": {"day": "Dia", "week": "Semana de", "month": "Mês"}, "weekOf": "Semana de {day}",
+  "first": "Prontas de primeira", "back": "Voltaram", "unknown": "Sem anotação", "deliveredShort": "Entregues", "asTable": "Ver em tabela",
+  "reasons": "Por que voltaram", "reasonsNote": "Um trabalho pode ter mais de um motivo.", "moreReasons": "Também: {list}.",
+  "noReturns": "Nenhuma devolução nesta seleção.", "noCauses": "{n} voltaram sem motivo anotado. Anote com ACC record --cause.", "ofBack": "dos {n} que voltaram",
+  "compare": "Antes e depois de uma mudança", "changedOn": "Mudou em", "before": "Antes", "after": "Depois", "ofN": " de {n}",
+  "pickDay": "Escolha um dia de {from} a {to}.", "oneSide": "Um dos lados não tem trabalho com devolução anotada, então não há o que comparar.",
+  "better": "Melhorou: uma diferença assim por sorte é rara ({n} em 100).", "worse": "Piorou: uma diferença assim por sorte é rara ({n} em 100).", "lessThanOne": "menos de 1",
+  "noProof": "Sem mudança que dê para provar: por sorte, uma diferença assim aparece em {n} de cada 100 vezes.",
+  "models": "Modelos", "model": "Modelo", "notDelivered": "Sem entrega", "returns": "Devoluções por trabalho", "minutes": "Minutos", "score": "Nota",
+  "rest": "Fora da tabela, com menos de 3 entregues: {list}.", "restFailed": "{model} ({n} sem entrega)",
+  "footNotJobs": "Revisões e coordenação ficam de fora da conta.", "footLive": "A página é refeita a cada nota nova.", "footWritten": "Escrita em {when}.",
+  "costs": {"free": "Grátis", "included": "No plano", "cheap": "Barato", "paid": "Pago"},
+  "kinds": {"code": "Código", "tests": "Testes", "refactor": "Limpeza de código", "design": "Tela", "docs": "Texto", "research": "Pesquisa", "diagnosis": "Diagnóstico", "data": "Dados"},
+  "causes": {"brief": "Pedido incompleto ou errado", "missed": "Faltou parte do pedido", "screen": "Aparência da tela", "polish": "Acabamento", "real-data": "Só falhou com dado real",
+    "regression": "Quebrou o que funcionava", "bloat": "Código demais", "rule": "Descumpriu regra", "after-merge": "Apareceu depois de publicado", "stopped": "Parou no meio",
+    "provider": "Provedor caiu", "tooling": "Máquina ou ferramenta", "external": "Esperou alguém de fora"}
+}}
+</script>
+<script id="board-calc">
+function boardPercent(a, b) {
+  return b ? Math.floor((200 * a + b) / (2 * b)) : null;
+}
+function boardPerJob(returns, known) {
+  return known ? Math.floor((20 * returns + known) / (2 * known)) / 10 : null;
+}
+// Fisher's exact test, two sides: how often luck alone gives a difference at least this large
+function boardChance(a, n, b, m) {
+  const logs = [0];
+  for (let i = 1; i <= n + m; i++) logs[i] = logs[i - 1] + Math.log(i);
+  const choose = (x, y) => logs[x] - logs[y] - logs[x - y], hits = a + b;
+  const chance = (x) => Math.exp(choose(n, x) + choose(m, hits - x) - choose(n + m, hits));
+  const seen = chance(a) * (1 + 1e-7);  // equally likely tables differ in the last digits
+  let sum = 0;
+  for (let x = Math.max(0, hits - m); x <= Math.min(n, hits); x++) if (chance(x) <= seen) sum += chance(x);
+  return Math.min(1, sum);
+}
+// the reader's day; from here on days are counted on the calendar, never in hours
+function boardDay(at) {
+  const d = new Date(at), pad = (n, size) => String(n).padStart(size, "0");
+  return pad(d.getFullYear(), 4) + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2);
+}
+function boardAddDays(day, n) {
+  return new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+}
+function boardStart(day, step) {
+  if (step === "month") return day.slice(0, 7) + "-01";
+  return step === "week" ? boardAddDays(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7)) : day;
+}
+function boardPeriods(days, delivered) {
+  if (!days.length) return { step: "day", periods: [] };
+  const sorted = [...days].sort(), last = sorted[sorted.length - 1];
+  const span = Math.round((Date.parse(last) - Date.parse(sorted[0])) / 864e5) + 1;
+  const step = span <= 31 ? "day" : span <= 182 ? "week" : "month";
+  const found = new Map(), next = { day: 1, week: 7, month: 31 }[step];
+  for (let start = boardStart(sorted[0], step); start <= last; start = boardStart(boardAddDays(start, next), step))
+    found.set(start, { start, first: 0, back: 0, unknown: 0 });
+  for (const { job, day } of delivered)
+    found.get(boardStart(day, step))[job.returns === null ? "unknown" : job.returns ? "back" : "first"]++;
+  return { step, periods: [...found.values()] };
+}
+function boardModels(jobs) {
+  const groups = new Map();
+  for (const job of jobs) groups.has(job.model) ? groups.get(job.model).push(job) : groups.set(job.model, [job]);
+  return [...groups].map(([model, all]) => {
+    const done = all.filter((j) => j.ok), known = done.filter((j) => j.returns !== null);
+    const minutes = done.map((j) => j.minutes).filter((n) => n !== null).sort((a, b) => a - b), half = minutes.length >> 1;
+    return {
+      model, jobs: all.length, delivered: done.length, undelivered: all.length - done.length, known: known.length,
+      first: known.filter((j) => !j.returns).length, returns: known.reduce((sum, j) => sum + j.returns, 0),
+      minutes: !minutes.length ? null : minutes.length % 2 ? minutes[half] : (minutes[half - 1] + minutes[half]) / 2,
+      score: done.length ? done.reduce((sum, j) => sum + j.score, 0) / done.length : null, cost: all[all.length - 1].cost,
+    };
+  }).sort((a, b) => b.delivered - a.delivered || (a.model < b.model ? -1 : 1));
+}
+function boardStats(jobs, filters, cut) {
+  const wanted = ["project", "kind", "cost"].filter((key) => filters && filters[key]);
+  const dated = jobs.map((job) => ({ job, day: boardDay(job.at) }));
+  const kept = dated.filter(({ job }) => wanted.every((key) => job[key] === filters[key]));
+  const delivered = kept.filter(({ job }) => job.ok), known = delivered.filter(({ job }) => job.returns !== null);
+  const back = known.filter(({ job }) => job.returns), reasons = new Map();
+  for (const { job } of back) for (const cause of new Set(job.causes)) reasons.set(cause, (reasons.get(cause) || 0) + 1);
+  const side = (list) => ({ first: list.filter(({ job }) => !job.returns).length, known: list.length });
+  const before = side(known.filter(({ day }) => day < cut)), after = side(known.filter(({ day }) => day >= cut));
+  return {
+    jobs: kept.length, delivered: delivered.length, undelivered: kept.length - delivered.length,
+    known: known.length, first: known.length - back.length, back: back.length,
+    returns: back.reduce((sum, { job }) => sum + job.returns, 0), free: delivered.filter(({ job }) => job.cost === "free").length,
+    reasons: [...reasons].map(([cause, n]) => ({ cause, n })).sort((a, b) => b.n - a.n || (a.cause < b.cause ? -1 : 1)),
+    ...boardPeriods(dated.map(({ day }) => day), delivered),
+    compare: !cut ? null : { before, after, chance: before.known && after.known ? boardChance(before.first, before.known, after.first, after.known) : null },
+    models: boardModels(kept.map(({ job }) => job)),
+  };
+}
+</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), data = JSON.parse($("board-data").textContent), texts = JSON.parse($("board-text").textContent);
+const jobs = data.jobs, days = jobs.map((job) => boardDay(job.at)).sort();
+const make = (tag, name, text) => { const e = document.createElement(tag); if (name) e.className = name; if (text != null) e.textContent = text; return e; };
+let lang, t, drawn = {};
+const locale = () => (lang === "pt" ? "pt-BR" : "en-US");
+const say = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
+const number = (n, digits = 0) => (n === null ? "-" : n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+const percent = (a, b) => (b ? number(boardPercent(a, b)) + "%" : "-");
+const label = (group, name) => (Object.hasOwn(t[group], name) ? t[group][name] : name === "?" ? t.unset : name);
+const date = (day, options) => new Date(day + "T00:00:00Z").toLocaleDateString(locale(), { timeZone: "UTC", ...options });
+const fullDay = (day) => date(day, lang === "pt" ? { day: "2-digit", month: "2-digit", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" });
+function shortStart(start, step) {
+  if (step !== "month") return date(start, lang === "pt" ? { day: "2-digit", month: "2-digit" } : { day: "numeric", month: "short" });
+  const month = date(start, { month: "short" }).replace(".", "");
+  return lang === "pt" ? month + "/" + start.slice(2, 4) : month + " " + start.slice(0, 4);
+}
+
+function options(id, group) {
+  const select = $(id), value = select.value, count = new Map();
+  for (const job of jobs) count.set(job[id], (count.get(job[id]) || 0) + 1);
+  const order = Object.keys(texts.en.costs), names = [...count.keys()].sort((a, b) =>
+    (a === "?") - (b === "?") || (id === "cost" ? order.indexOf(a) - order.indexOf(b) : count.get(b) - count.get(a)));
+  select.replaceChildren(new Option(t.all, ""), ...names.map((name) => new Option(group ? label(group, name) : name === "?" ? t.unset : name, name)));
+  select.value = value;
+}
+
+const tip = $("tip"), hideTip = () => { tip.style.opacity = 0; };
+function withTip(e, title, lines) {
+  e.tabIndex = 0;
+  e.setAttribute("role", "img");
+  e.setAttribute("aria-label", title + ": " + lines.map(([, value, name]) => value + " " + name).join(", "));
+  const show = (x, y) => {
+    tip.replaceChildren(make("p", "", title), ...lines.map(([color, value, name]) => {
+      const line = make("div"), mark = make("i");
+      mark.style.background = color;
+      line.append(mark, make("strong", "", value), make("span", "", name));
+      return line;
+    }));
+    const box = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - box.width - 8, x + 14)) + "px";
+    tip.style.top = Math.max(8, y - box.height - 12) + "px";
+    tip.style.opacity = 1;
+  };
+  e.onpointermove = (event) => show(event.clientX, event.clientY);
+  e.onpointerleave = e.onblur = hideTip;
+  e.onfocus = () => { const box = e.getBoundingClientRect(); show(box.left + box.width / 2, box.top + 20); };
+}
+addEventListener("keydown", (event) => { if (event.key === "Escape") hideTip(); });
+addEventListener("scroll", hideTip, { passive: true });
+
+// from the size it had in the last drawing to the new one
+function grow(e, side, key, size) {
+  e.style[side] = drawn[key] || "0%";
+  drawn[key] = size;
+  requestAnimationFrame(() => requestAnimationFrame(() => { e.style[side] = size; }));
+}
+function meter(key, first, known) {
+  const track = make("div", "track"), bar = make("b");
+  grow(bar, "width", key, known ? (100 * first) / known + "%" : "0%");
+  track.append(bar);
+  return track;
+}
+function table(e, heads, rows) {
+  const row = (cells, tag, role) => {
+    const line = make("tr");
+    line.setAttribute("role", "row");
+    cells.forEach((cell, i) => {
+      const box = make(tag, heads[i][1]);
+      box.setAttribute("role", role);
+      if (tag === "th") box.scope = "col"; else box.dataset.name = heads[i][0];
+      box.append(cell);
+      line.append(box);
+    });
+    return line;
+  };
+  const head = make("thead"), body = make("tbody");
+  e.setAttribute("role", "table");  // the phone layout is not a CSS table
+  head.append(row(heads.map(([name]) => name), "th", "columnheader"));
+  body.append(...rows.map((cells) => row(cells, "td", "cell")));
+  e.replaceChildren(head, body);
+}
+
+function drawNumbers(s) {
+  const left = s.delivered - s.known ? ", " + say(t.left, { n: number(s.delivered - s.known) }) : "";
+  $("n1").textContent = number(s.delivered);
+  $("s1").textContent = !s.jobs ? t.none : s.undelivered ? say(t.undelivered, { n: number(s.undelivered) }) : t.noUndelivered;
+  $("n2").textContent = percent(s.first, s.known);
+  $("s2").textContent = s.known ? say(t.of, { a: number(s.first), b: number(s.known) }) + left : s.delivered ? t.howReturns : "";
+  $("n3").textContent = number(boardPerJob(s.returns, s.known), 1);
+  $("s3").textContent = s.known ? say(t.total, { n: number(s.returns) }) + left : s.delivered ? t.howReturns : "";
+  $("n4").textContent = percent(s.free, s.delivered);
+  $("s4").textContent = s.delivered ? say(t.of, { a: number(s.free), b: number(s.delivered) }) : "";
+}
+
+let axis = [];
+function drawAxis() {
+  const box = $("axis"), width = box.clientWidth, pen = document.createElement("canvas").getContext("2d");
+  if (!width || !axis.length) return box.replaceChildren();
+  const { fontSize, fontFamily } = getComputedStyle(box);
+  pen.font = `${fontSize} ${fontFamily}`;
+  const widest = Math.max(...axis.map((text) => pen.measureText(text).width)), every = Math.max(1, Math.ceil((widest + 10) / (width / axis.length)));
+  const spots = axis.map((text, i) => [text, ((i + 0.5) * width) / axis.length]).filter((_, i) => i % every === 0);
+  box.replaceChildren(...spots.filter(([, x]) => x + widest / 2 <= width + 16).map(([text, x]) => {
+    const e = make("span", "", text);
+    e.style.left = x + "px";
+    return e;
+  }));
+}
+
+function drawPeriods(s) {
+  const series = [["first", "--first"], ["back", "--back"], ["unknown", "--unknown"]].filter(([key]) => key !== "unknown" || s.delivered > s.known);
+  $("step").textContent = t.steps[s.step];
+  $("legend").replaceChildren(...series.map(([key, color]) => { const e = make("span"), mark = make("i"); mark.style.background = `var(${color})`; e.append(mark, t[key]); return e; }));
+  const total = (p) => p.first + p.back + p.unknown, most = Math.max(1, ...s.periods.map(total));
+  let unit = 1;
+  for (let i = 0; most / unit > 5; i++) unit = [1, 2, 5][i % 3] * 10 ** Math.floor(i / 3);
+  const top = Math.ceil(most / unit) * unit, plot = $("plot"), columns = make("div", "columns");
+  plot.replaceChildren();
+  for (let y = 0; y <= top; y += unit) {
+    const line = make("hr", y ? "" : "zero"), tick = make("span", "tick", number(y));
+    line.style.bottom = (100 * y) / top + "%";
+    tick.style.top = 100 - (100 * y) / top + "%";
+    plot.append(line, tick);
+  }
+  for (const p of s.periods) {
+    const column = make("div", "column"), full = series.filter(([key]) => p[key]), gaps = (2 * (full.length - 1)) / full.length;
+    for (const [key, color] of [...full].reverse()) {
+      const bar = make("b");
+      bar.style.background = `var(${color})`;
+      grow(bar, "height", key + p.start, `calc(${(100 * p[key]) / top}% - ${gaps}px)`);
+      column.append(bar);
+    }
+    const start = s.step === "month" ? date(p.start, { month: "long", year: "numeric" }) : fullDay(p.start);
+    withTip(column, s.step === "week" ? say(t.weekOf, { day: start }) : start, series.map(([key, color]) => [`var(${color})`, number(p[key]), t[key].toLowerCase()]));
+    columns.append(column);
+  }
+  plot.append(columns);
+  axis = s.periods.map((p) => shortStart(p.start, s.step));
+  drawAxis();
+  table($("periods"), [[t.starts[s.step]], [t.deliveredShort], ...series.map(([key]) => [t[key]])],
+    s.periods.map((p) => [s.step === "month" ? shortStart(p.start, s.step) : fullDay(p.start), number(total(p)), ...series.map(([key]) => number(p[key]))]));
+}
+
+function drawReasons(s) {
+  const shown = s.reasons.slice(0, 8), more = s.reasons.slice(8), box = $("reasons");
+  box.replaceChildren(...shown.map(({ cause, n }) => {
+    const row = make("div", "row"), bar = make("span", "bar"), mark = make("b"), name = label("causes", cause);
+    grow(mark, "width", "cause " + cause, (82 * n) / shown[0].n + "%");
+    bar.append(mark, make("em", "", number(n)));
+    row.append(make("span", "", name), bar);
+    withTip(row, name, [["var(--back)", percent(n, s.back), say(t.ofBack, { n: number(s.back) })]]);
+    return row;
+  }));
+  if (!shown.length) box.append(make("p", "empty", !s.delivered ? t.none : !s.known ? t.howReturns : s.back ? say(t.noCauses, { n: number(s.back) }) : t.noReturns));
+  $("reasonsNote").textContent = !shown.length ? "" : t.reasonsNote + (more.length ? " " + say(t.moreReasons, { list: more.map(({ cause, n }) => `${label("causes", cause)} (${number(n)})`).join(", ") }) : "");
+}
+
+function drawCompare(s) {
+  const c = s.compare, sides = { before: c && c.before, after: c && c.after };
+  $("sides").replaceChildren(...Object.entries(sides).map(([key, side]) => {
+    const { first, known } = side || { first: 0, known: 0 }, row = make("div", "meter"), share = make("em");
+    share.append(make("strong", "", percent(first, known)), say(t.ofN, { n: number(known) }));
+    row.append(make("span", "", t[key]), meter("side " + key, first, known), share);
+    return row;
+  }));
+  if (!c) $("verdict").textContent = say(t.pickDay, { from: fullDay(days[0]), to: fullDay(days[days.length - 1]) });
+  else if (c.chance === null) $("verdict").textContent = t.oneSide;
+  else if (c.chance >= 0.05) $("verdict").textContent = say(t.noProof, { n: number(100 * c.chance) });
+  else $("verdict").textContent = say(c.after.first / c.after.known > c.before.first / c.before.known ? t.better : t.worse, { n: c.chance < 0.01 ? t.lessThanOne : number(100 * c.chance) });
+}
+
+function drawModels(s) {
+  const enough = s.models.filter((m) => m.delivered >= 3), rest = enough.length ? s.models.filter((m) => m.delivered < 3) : [];
+  table($("models"), [[t.model], [t.deliveredShort], [t.notDelivered], [t.ready, "wide"], [t.returns], [t.minutes], [t.score], [t.cost]],
+    (enough.length ? enough : s.models).map((m) => {
+      const ready = make("div");
+      ready.append(meter("model " + m.model, m.first, m.known), make("span", "", percent(m.first, m.known)));
+      return [m.model === "?" ? t.unset : m.model, number(m.delivered), number(m.undelivered), ready, number(boardPerJob(m.returns, m.known), 1), number(m.minutes), number(m.score), label("costs", m.cost)];
+    }));
+  $("rest").textContent = rest.length ? say(t.rest, { list: rest.map((m) => (m.undelivered ? say(t.restFailed, { model: m.model, n: number(m.undelivered) }) : m.model)).join(", ") }) : "";
+  $("modelsBox").hidden = !s.models.length;
+  if (!s.models.length) $("rest").textContent = t.none;
+}
+
+function draw() {
+  const cut = $("cut"), filters = { project: $("project").value, kind: $("kind").value, cost: $("cost").value };
+  const s = boardStats(jobs, filters, cut.validity.valid ? cut.value : "");
+  drawNumbers(s);
+  drawPeriods(s);
+  drawReasons(s);
+  drawCompare(s);
+  drawModels(s);
+}
+
+function speak() {
+  const asked = location.hash.slice(1);
+  lang = Object.hasOwn(texts, asked) ? asked : /^pt\b/i.test(navigator.language) ? "pt" : "en";
+  t = texts[lang];
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  document.title = t.title;
+  for (const e of document.querySelectorAll("[data-text]")) e.textContent = t[e.dataset.text];
+  $("language").textContent = t.other;
+  $("language").lang = lang === "pt" ? "en" : "pt-BR";
+  $("periodsBox").setAttribute("aria-label", t.asTable);
+  $("modelsBox").setAttribute("aria-label", t.models);
+  const when = new Date(data.generated).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
+  $("footer").textContent = [t.footNotJobs, ...(data.demo ? [] : [t.footLive]), say(t.footWritten, { when })].join(" ");
+  $("demo").hidden = !data.demo;
+  $("empty").hidden = jobs.length > 0;
+  $("board").hidden = $("when").hidden = !jobs.length;
+  for (const id of ["project", "kind", "cost"]) $(id).parentElement.hidden = !jobs.length;
+  if (!jobs.length) return;
+  $("when").textContent = say(t.span, { from: fullDay(days[0]), to: fullDay(days[days.length - 1]) });
+  options("project");
+  options("kind", "kinds");
+  options("cost", "costs");
+  draw();
+}
+
+if (jobs.length) {
+  // the day of the job in the middle, among those that can be compared, so that both sides have some
+  const cut = $("cut"), known = jobs.filter((job) => job.ok && job.returns !== null).map((job) => boardDay(job.at)).sort();
+  const list = known.length ? known : days, middle = list[list.length >> 1];
+  // on a very wide screen a long table stands beside everything else, a short one in the same row
+  $("board").classList.toggle("many", boardStats(jobs, {}, "").models.filter((m) => m.delivered >= 3).length > 12);
+  cut.min = days[0];
+  cut.max = days[days.length - 1];
+  cut.value = middle > list[0] ? middle : list.find((day) => day > middle) || middle;
+}
+for (const id of ["project", "kind", "cost", "cut"]) $(id).onchange = draw;
+$("language").onclick = () => location.replace("#" + (lang === "pt" ? "en" : "pt"));
+addEventListener("hashchange", speak);
+new ResizeObserver(drawAxis).observe($("axis"));
+speak();
+</script>
+</body>
+</html>

@@ -120,9 +120,9 @@ def append(entry: dict) -> dict:
     return entry
 
 
-def read() -> list[dict]:
+def read(warn: bool = True) -> list[dict]:
     """The grades, each once. A line that is not one (cut short, a loose number, not UTF-8) stays in the file and is
-    skipped, with a count on stderr."""
+    skipped, with a count on stderr unless ``warn`` is off."""
     path = ledger_path()
     if not path.is_file():
         return []
@@ -144,7 +144,7 @@ def read() -> list[dict]:
             continue
         seen.add(key)
         entries.append(entry)
-    if skipped:
+    if skipped and warn:
         print(f"warning: skipped {skipped} line{'s' if skipped > 1 else ''} that cannot be read as a grade in {path} "
               "(still in the file)", file=sys.stderr)
     return entries
