@@ -32,6 +32,29 @@ def _score_value(text: str) -> int:
     return value
 
 
+def _returns_value(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("returns go from 0 up")
+    return value
+
+
+def _causes_value(text: str) -> list[str]:
+    """``a,b`` as a list: lower case, each once, without empty items and ``none``."""
+    causes = [item.strip().lower() for item in text.split(",")]
+    causes = [cause for cause in dict.fromkeys(causes) if cause not in ("", "none")]
+    for cause in causes:
+        if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", cause):
+            raise argparse.ArgumentTypeError(f"not a cause: {cause!r} (letters, digits and hyphens, 40 at most)")
+    return causes
+
+
+def _project_value(text: str | None) -> str | None:
+    """A path or ``owner/repo`` becomes its last part, on any system; None when that names nothing."""
+    name = re.split(r"[/\\]", text.rstrip("/\\"))[-1] if text else ""
+    return None if name in ("", ".", "..") else name
+
+
 #: Below this a job is "wrong, broken or nothing" (pit-wall.md): never a pass.
 PASS_MIN = 40
 
@@ -50,6 +73,10 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("--outcome", required=True, choices=ledger.OUTCOMES)
     record.add_argument("--score", required=True, type=_score_value, help="0 to 100")
     record.add_argument("--minutes", type=float)
+    record.add_argument("--returns", type=_returns_value, metavar="N",
+                        help="how many times the job was sent back after the driver said it was done (0 = never)")
+    record.add_argument("--cause", type=_causes_value, metavar="A,B",
+                        help=f"what was wrong, separated by commas: {', '.join(ledger.CAUSES)}")
     record.add_argument("--lane")
     record.add_argument("--job", help="the job title")
     record.add_argument("--note", help="one line on why this score")
@@ -150,15 +177,20 @@ def _match(rows: list[dict], entry: dict, kind: str | None = None) -> list[dict]
     ]
 
 
-def _warn_unlisted(agent: str, model: str) -> None:
-    """One line on stderr when there is a models.toml and the graded model is not in it (or is disabled there)."""
+def _listed_cost(agent: str, model: str, given: str | None) -> tuple[str | None, str | None]:
+    """The cost to record and a warning for stderr. The cost in models.toml wins over ``--cost``; ``--cost`` stands
+    when the model is not listed there (or is disabled), and that gets a warning when there is a file."""
     try:
         declared, files = models.load()
-    except models.ModelsError:
-        return  # ACC models, pick and score report a broken file
-    if files and not any((m["agent"], m["model"]) == (agent, model) for m in declared):
-        print(f"warning: {agent}:{model} is not listed (or is disabled) in your models.toml; "
-              "the grade was recorded", file=sys.stderr)
+    except (models.ModelsError, OSError):
+        return given, None  # ACC models, pick and score report a broken file
+    listed = next((m["cost"] for m in declared if (m["agent"], m["model"]) == (agent, model)), None)
+    if listed is None:
+        return given, (f"warning: {agent}:{model} is not listed (or is disabled) in your models.toml; "
+                       "the grade was recorded") if files else None
+    if given is None or given == listed:
+        return listed, None
+    return listed, f"warning: {agent}:{model} is {listed} in your models.toml, not {given}: recorded as {listed}"
 
 
 def _untried(kind: str, entry: dict) -> dict:
@@ -419,28 +451,33 @@ def main(argv: list[str] | None = None) -> int:
             print(f"not recorded: a pass with score {args.score}. Scores go from 0 to 100 (8 out of 10 is 80) and "
                   f"below {PASS_MIN} is wrong, broken or nothing: fix --score or use --outcome fail", file=sys.stderr)
             return 2
-        project = args.project or models.git_name()
+        project = _project_value(args.project) or models.git_name()
         if not project:
             print("not recorded: this folder is not in a git repository, so name the project with --project <name>",
                   file=sys.stderr)
             return 2
+        model = ledger.clean_model(args.agent, args.model)
+        cost, warning = _listed_cost(args.agent, model, args.cost)
         entry = ledger.append({
             "project": project,
             "kind": args.kind,
             "agent": args.agent,
-            "model": ledger.clean_model(args.agent, args.model),
+            "model": model,
             "effort": args.effort,
-            "cost": args.cost,
+            "cost": cost,
             "outcome": args.outcome,
             "score": args.score,
             "minutes": args.minutes,
+            "returns": args.returns,
+            "causes": args.cause or None,
             "lane": args.lane,
             "job": args.job,
             "note": args.note,
             "machine": ledger.machine(),
         })
         print(f"recorded {score.executor(entry)} {args.kind} {args.outcome} {args.score}")
-        _warn_unlisted(args.agent, ledger.clean_model(args.agent, args.model))
+        if warning:
+            print(warning, file=sys.stderr)
         return 0
 
     if args.command == "score":
