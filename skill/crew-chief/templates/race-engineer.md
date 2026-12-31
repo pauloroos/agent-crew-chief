@@ -54,15 +54,17 @@ rules and finish block).
 
 ## Recording grades
 
-Record every driver and scrutineer grade, pass or fail:
+Record every driver and scrutineer once, pass or fail, when you accept the job or give up on it:
 
 ```text
 <ACC command> record --kind <kind> --agent <agent> --model <model> \
   [--effort <e>] --cost <free|included|cheap|paid> \
-  --outcome <pass|fail> --score <n> --minutes <n> \
+  --outcome <pass|fail> --score <n> --returns <n> --cause <a,b> --minutes <n> \
   --lane <lane name> --job "<title>" --note "<why>"
 ```
 
+`--returns` counts the times you sent the job back after the driver said it was done
+(0 = never) and `--cause` says what was wrong (`record --help` lists the causes).
 Scrutineers use `--kind review`. Confirmed findings count for them, false
 alarms against them.
 

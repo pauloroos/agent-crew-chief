@@ -1,6 +1,6 @@
 ---
 name: crew-chief
-description: Coordinate up to four independent lanes directly, check and score driver jobs and deliver one pull request. Use for ACC, crew chief or requests to compare coding agents.
+description: Coordinate up to four independent lanes directly, check and score driver jobs and deliver one pull request. Use for ACC, crew chief, the model scoreboard or requests to compare coding agents.
 ---
 
 # Agent Crew Chief
@@ -57,7 +57,9 @@ risk and pace filters and repeat `--exclude <agent:model>` for every failed mode
 
 ## 3. Dispatch drivers directly
 
-Fill `templates/driver.md` per job, in a file outside the worktrees. Orca mode, per lane:
+Fill `templates/driver.md` per job, in a file outside the worktrees. Before you dispatch, check
+in the code every fact the brief states (a file, a field, a rule, the shape of the real data)
+and write in it what you are assuming. Orca mode, per lane:
 
 ```
 orca worktree create --name <slug>-<lane> --base-branch <feature> --branch <feature>-<lane> --setup skip --json
@@ -87,9 +89,12 @@ Every driver spec carries this block so workers use the kit:
 
 Read every diff and run its checks yourself. Follow pit-wall.md for one pit stop per
 attempt, one Relay per job and one independent reviewer only for high risk.
-Record each driver, correction and reviewer once with `ACC record --kind <kind>
---agent <agent> --model <model> --cost <tier> --outcome <pass|fail> --score <n>
---minutes <n> --lane <lane> --job "<title>" --note "<why>"`. Reviewers use `review`.
+Record each driver and reviewer once, when you accept the job or give up on it. `--returns` is
+how many times you sent the job back after the driver said it was done (0 = never; what you
+fixed yourself does not count) and `--cause` is what was wrong, from the list in
+`ACC record --help`. The command: `ACC record --kind <kind> --agent <agent> --model <model>
+--cost <tier> --outcome <pass|fail> --score <n> --returns <n> --cause <a,b> --minutes <n>
+--lane <lane> --job "<title>" --note "<why>"`. Reviewers use `review`.
 Outside the project's git repository add `--project <repo>`, or the grade is refused.
 
 ## 6. Deliver
@@ -102,7 +107,8 @@ delivered) after the last grade and before cleanup: otherwise it has no times or
 Then confirm every dispatch ended and ownership is exclusive before cleanup. Orca `orca worktree rm --worktree
 branch:<feature>-<lane> --delete-branch` (it keeps a branch that was not merged). Once nothing runs, remove `../<repo>-acc-logs/`. Report:
 PR, each job with risk, pace, model, attempts, scrutineer scores, outcome, worker
-scores, anything open, `ACC score --kind <kinds used>`.
+scores, anything open, `ACC score --kind <kinds used>`; end it with the last line of `ACC board`,
+which also writes the page `~/.crew-chief/board.html`, or updates it.
 
 ## Rules
 
@@ -114,6 +120,9 @@ scores, anything open, `ACC score --kind <kinds used>`.
 - Never create, copy or ask for credentials or tokens.
 - `ACC score` shows the whole scoreboard; `ACC import <project>` copies the grades an ACC 0.6
   project kept in `docs/crew-chief/jobs` into the ledger.
+- Asked how the models or the work are doing, run `ACC board` and answer with its last line and
+  the path of the page. `--open` only on the person's own computer; never `--serve` from an agent:
+  it does not end.
 - `ACC merge <file>` merges a ledger file.
 - `ACC sync --init <url>` sets up sync through a private git repo; `ACC sync` runs it: when
   set up, run it at the start of a request and at the end, after the last grade and any `ACC summary`. It also carries the

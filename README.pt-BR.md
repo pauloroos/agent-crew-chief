@@ -41,7 +41,10 @@ O chefe despacha os pilotos diretamente. O engenheiro de corrida é opcional com
 1. Um card pronto no Plane com escopo e critérios de aceite já aprova aquele escopo.
    O `ACC spec-import` preserva a spec aprovada e registra o SHA-256 em
    `approved.json`. Nos demais pedidos grandes, há uma spec e uma parada para
-   aprovação. Rodadas sem supervisão registram as premissas e seguem.
+   aprovação. O chefe procura os fatos sozinho e só pergunta o que muda o resultado, em
+   até 3 rodadas de até 5 perguntas, cada uma com a resposta que ele recomenda ("sim"
+   aceita). O que ele supôs fica no `spec.md`, em Assumptions, e aparece na parada.
+   Rodadas sem supervisão registram as premissas e seguem.
 2. Planeje até quatro trilhas independentes. Execute em série mudanças nos mesmos
    arquivos, contratos em alteração, migrações compartilhadas e dependências, até entre cards.
 3. Escolha com `ACC pick --kind code --json --max-cost included`. O ritmo (pace)
@@ -50,8 +53,10 @@ O chefe despacha os pilotos diretamente. O engenheiro de corrida é opcional com
    Exclua modelos inadequados. Vale o menor teto entre a opção e `CREW_CHIEF_MAX_COST`.
    Só a ausência dos arquivos de modelos permite usar apenas o histórico. Lista
    vazia ou ausência de candidato retorna código 1 e erro JSON com pick nulo. Não despache.
-4. Cada **Stint** usa um worktree da trilha e `templates/driver.md`. O chefe lê o
-   diff, repete o teste e registra a nota com `ACC record`. Cabe um pit stop por
+4. Cada **Stint** usa um worktree da trilha e `templates/driver.md`. Antes de
+   despachar, o chefe confere os fatos do pedido e escreve nele o que está supondo. Depois
+   lê o diff, repete o teste e registra uma nota por tarefa com `ACC record`. A correção é a
+   mesma tarefa: entra em `--returns` e `--cause`. Cabe um pit stop por
    tentativa sobre o trabalho existente e um **Relay** por tarefa no mesmo teto.
    Repita `--exclude agente:modelo` para cada modelo que falhou. Fresh tyres exige
    despacho encerrado, base conferida e worktree exclusivo antes de reset ou
@@ -161,7 +166,9 @@ avaliado num projeto ajuda a escolha no próximo.
 O `ACC record` recusa dois enganos certos: um `pass` com nota abaixo de 40 (a
 escala é de 0 a 100, então 8 de 10 é 80) e, fora de um repositório git, uma nota
 sem `--project`. Um modelo que não está no seu `models.toml` é registrado, com um
-aviso. Os comandos que leem o ledger pulam a linha que não conseguem ler como
+aviso. Quando o modelo está nessa lista, vale o custo escrito lá, mesmo com outro
+`--cost`, e uma linha na saída de erro avisa. O `--project` também aceita um caminho ou
+`dono/repo` e guarda a última parte. Os comandos que leem o ledger pulam a linha que não conseguem ler como
 nota e dizem quantas foram na saída de erro; a linha continua no arquivo.
 
 **Como o `pick` escolhe:** entre os modelos com score ≥ 70 em ≥ 2 jobs, ele
@@ -170,6 +177,63 @@ chegou lá ainda, aponta um modelo do seu `models.toml` sem nota naquele tipo de
 trabalho, começando pela faixa mais barata. Só quando todos já foram testados ele
 aponta o melhor score até agora (empate vai para o mais barato) e avisa "not proven
 yet". `--max-cost` tira antes todo modelo acima daquela faixa.
+
+### Devoluções e motivos
+
+A nota diz como o trabalho ficou no fim. Duas opções do `ACC record` dizem o que foi preciso
+para chegar lá:
+
+- `--returns <n>`: quantas vezes o chefe devolveu o trabalho depois que o piloto disse que
+  estava pronto. 0 quer dizer pronto de primeira. O que o próprio chefe consertou não conta.
+- `--cause <a,b>`: o que estava errado, separado por vírgula. Também vale com `--returns 0`,
+  quando o chefe acertou um detalhe ou o provedor caiu.
+
+| Motivo | O que quer dizer |
+| --- | --- |
+| `brief` | o pedido estava incompleto ou errado |
+| `missed` | faltou fazer parte do pedido |
+| `screen` | a aparência da tela estava errada |
+| `polish` | faltou acabamento: texto, espaço, detalhes pequenos |
+| `real-data` | só falhou com dado real |
+| `regression` | quebrou algo que funcionava |
+| `bloat` | tinha código demais para o trabalho |
+| `rule` | descumpriu uma regra do projeto |
+| `after-merge` | o problema apareceu depois da mescla |
+| `stopped` | o piloto parou no meio |
+| `provider` | o provedor do modelo caiu ou recusou a chamada |
+| `tooling` | a máquina ou uma ferramenta atrapalhou |
+| `external` | esperou alguém de fora da equipe |
+
+Outra palavra (letras sem acento, números e hífen, até 40) é aceita e aparece como foi escrita.
+Notas sem esses campos continuam valendo para o `score` e o `pick`, que não leem os dois.
+
+### O placar em página
+
+`ACC board` escreve `~/.crew-chief/board.html` (ao lado do ledger) e mostra o caminho e um
+resumo de uma linha:
+
+```text
+page: /home/voce/.crew-chief/board.html
+77 delivered, 56% ready the first time (40 of 72), 0.5 returns per job, 31 by a free model
+```
+
+![A página do placar com dados de exemplo](assets/board.png)
+
+A página tem filtros por projeto, tipo e custo, as entregas por dia, semana ou mês, por que os
+trabalhos voltaram, um antes e depois para o dia que você escolher, e os modelos. Aparece em
+português ou inglês, conforme o seu navegador, com um botão para trocar. Revisões e coordenação
+ficam de fora da conta.
+
+- **Depois de criada, ela se mantém em dia:** `ACC record`, `merge`, `import` e `sync` a
+  reescrevem. Apague o arquivo para parar com isso.
+- `ACC board --demo` escreve `board-demo.html` com dados de exemplo, para ver antes de ter notas.
+- `ACC board --open` abre no navegador.
+- `ACC board --serve [porta]` mostra em `http://127.0.0.1:8765/`, só neste computador, até o
+  Ctrl+C. A porta 0 escolhe uma livre.
+
+É um arquivo só, sem acesso à rede e sem nenhum modelo envolvido. Guarda nomes de projeto,
+tipos, modelos, custos, datas e números, nunca o título ou a observação de um trabalho, e o
+`ACC sync` não o envia.
 
 ## Placar em várias máquinas
 
@@ -301,6 +365,8 @@ Fale com o seu agente; comece com "ACC". Exemplos de pedido:
   `paginate()` em `src/api/list.py` e adiciona um teste."*
 - Feature (spec, uma parada para aprovar): *"ACC, adiciona exportação CSV na
   página de relatórios: um botão, um endpoint e testes."*
+- Como está indo: *"ACC, como estão os modelos?"* A resposta é a última linha do
+  `ACC board` e o caminho da página.
 - Pesquisa ou revisão: *"ACC, revisa o módulo de autenticação atrás de
   problemas de segurança e compara dois modelos nisso."* / *"ACC, pesquisa como
   poderíamos fazer cache dos resultados da busca; sem mudar código."*
@@ -312,7 +378,7 @@ Conduzindo uma execução:
 - **Limitar custo:** diga "só modelos grátis" ou "nada acima de included"; o
   chefe de equipe passa `--max-cost free|included|cheap|paid` para o `ACC pick`.
 
-Os catorze comandos. `ACC` é `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+Os quinze comandos. `ACC` é `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
 (ou `.claude/skills/...`) num projeto com a skill instalada, e o mesmo caminho
 dentro de `~/` quando ela está instalada na máquina toda. No Windows é
 `python -I`:
@@ -320,8 +386,9 @@ dentro de `~/` quando ela está instalada na máquina toda. No Windows é
 ```text
 ACC models [--json]            # seus modelos declarados, com as notas deles
 ACC pick --kind code [--max-cost free|included|cheap|paid] [--json]
-ACC record --kind code --agent opencode --model <modelo> --cost free --outcome pass --score 85 --minutes 12 [--effort <e>] [--lane <trilha>] [--job "<título>"] [--note "<por quê>"] [--project <nome>]
+ACC record --kind code --agent opencode --model <modelo> --cost free --outcome pass --score 85 --minutes 12 [--returns <n>] [--cause <a,b>] [--effort <e>] [--lane <trilha>] [--job "<título>"] [--note "<por quê>"] [--project <nome>]
 ACC score [--kind code] [--project <nome>] [--json]
+ACC board [--demo] [--open] [--serve [<porta>]]  # o placar em página, board.html ao lado do ledger
 ACC import /caminho/do/projeto     # notas guardadas pelo ACC 0.6 em docs/crew-chief/jobs
 ACC summary --job <slug> [--pr <url>] [--rc 1] [--logs <pasta>] [--spec <pasta>]  # uma linha sobre a rodada, antes de os logs sumirem
 ACC merge <arquivo>                # junta um ledger copiado de outra máquina
@@ -344,12 +411,12 @@ Você precisa de Python 3.11+, git e pelo menos um CLI de agente (`claude`,
 Windows, digite `python` onde os comandos abaixo dizem `python3`.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief
+git clone --branch v0.20.0 https://github.com/pauloroos/agent-crew-chief
 python3 agent-crew-chief/install.py /caminho/do/projeto
 ```
 
-Sem git? Baixe `agent-crew-chief-v0.19.0.zip` das
-[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.19.0),
+Sem git? Baixe `agent-crew-chief-v0.20.0.zip` das
+[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.20.0),
 descompacte e rode `python3 install.py /caminho/do/projeto` na pasta descompactada.
 
 O `install.py` copia a skill e o kit para `.claude/skills/`, `.agents/skills/`
@@ -378,7 +445,7 @@ Depois é só dizer ao seu agente "ACC, faz X".
 
 ```bash
 git -C agent-crew-chief fetch --tags
-git -C agent-crew-chief checkout v0.19.0
+git -C agent-crew-chief checkout v0.20.0
 python3 agent-crew-chief/install.py /caminho/do/projeto
 ```
 
@@ -404,6 +471,9 @@ arquivo `VERSION` de cada um):
   veja [vendor/superpowers/LICENSE](vendor/superpowers/LICENSE).
 - [ponytail](https://github.com/DietrichGebert/ponytail) v5.3.2, de
   DietrichGebert: veja [vendor/ponytail/LICENSE](vendor/ponytail/LICENSE).
+
+A entrevista em rodadas, com uma resposta recomendada em cada pergunta, segue a ideia do
+`grilling`, de [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). Nada dele foi copiado para cá.
 
 ## Teste de fumaça antes do pull request
 

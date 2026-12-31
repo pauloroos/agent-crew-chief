@@ -20,6 +20,9 @@ from pathlib import Path
 KINDS = ("code", "tests", "refactor", "design", "docs", "research", "diagnosis", "data", "review", "coordinate")
 COSTS = ("free", "included", "cheap", "paid")
 OUTCOMES = ("pass", "fail")
+#: What was wrong with a job, for ``ACC record --cause``. Another name is accepted: these are the ones ACC explains.
+CAUSES = ("brief", "missed", "screen", "polish", "real-data", "regression", "bloat", "rule", "after-merge",
+          "stopped", "provider", "tooling", "external")
 
 # What must never reach a shared ledger: GitHub, OpenAI-style, Slack and AWS tokens, JWTs,
 # PEM private keys, `password=...`-style pairs, and long runs that mix letters and digits.
@@ -58,6 +61,8 @@ def ledger_path() -> Path:
 
 # ACC sync runs git with no prompt, and a launcher may kill it: a lock older than this was left behind
 LOCK_STALE_S = 300
+#: Windows refuses access, for an instant, to a lock another process is deleting: that many tries in a row, 20 ms apart
+LOCK_DENIED_TRIES = 250
 
 
 @contextmanager
@@ -65,11 +70,18 @@ def locked():
     """Hold ``.lock`` next to the ledger, so a grade written during ``ACC sync`` is never lost."""
     path = ledger_path().parent / ".lock"
     path.parent.mkdir(parents=True, exist_ok=True)
+    denied = 0
     while True:
         try:
             os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
+        except PermissionError:
+            denied += 1
+            if sys.platform != "win32" or denied > LOCK_DENIED_TRIES:
+                raise  # a folder without permission
+            time.sleep(0.02)
         except FileExistsError:
+            denied = 0
             try:
                 # shortcut: two waiters that both find a stale lock can both break it; only after LOCK_STALE_S
                 if time.time() - path.stat().st_mtime > LOCK_STALE_S:
@@ -97,16 +109,20 @@ def append_line(path: Path, line: dict) -> None:
 
 def append(entry: dict) -> dict:
     """Write one entry (``at`` defaults to now, ``None`` fields are dropped, text redacted) and return it."""
-    fields = {key: redact(value) if isinstance(value, str) else value
-              for key, value in entry.items() if value is not None}
+    def clean(value):
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        return redact(value) if isinstance(value, str) else value
+
+    fields = {key: clean(value) for key, value in entry.items() if value is not None}
     entry = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **fields}
     append_line(ledger_path(), entry)
     return entry
 
 
-def read() -> list[dict]:
+def read(warn: bool = True) -> list[dict]:
     """The grades, each once. A line that is not one (cut short, a loose number, not UTF-8) stays in the file and is
-    skipped, with a count on stderr."""
+    skipped, with a count on stderr unless ``warn`` is off."""
     path = ledger_path()
     if not path.is_file():
         return []
@@ -128,7 +144,7 @@ def read() -> list[dict]:
             continue
         seen.add(key)
         entries.append(entry)
-    if skipped:
+    if skipped and warn:
         print(f"warning: skipped {skipped} line{'s' if skipped > 1 else ''} that cannot be read as a grade in {path} "
               "(still in the file)", file=sys.stderr)
     return entries

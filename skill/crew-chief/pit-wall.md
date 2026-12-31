@@ -12,6 +12,7 @@ self-contained and names:
 - **Change** - the result to produce.
 - **Constraints** - what must not change; no secrets, `.env` or private data.
 - **Acceptance** - the check that must pass.
+- **Assumptions** - what the chief could not check. When one is wrong, the driver stops and says so.
 - **Working rules** - the block from SKILL.md, word for word.
 - **Finish** - commit the work on the current branch with a clear message; do
   not push, merge or open a pull request; never run `git config`; send
@@ -31,7 +32,8 @@ process ended):
    partly done or needed real fixes; below 40 wrong, broken or nothing, never
    a pass (`ACC record` refuses it). Score what it delivered, even when you fix
    it afterwards.
-3. Record it, always, pass or fail (`ACC record`, see the brief).
+3. Record it once, pass or fail, when you accept the job or give up on it (`ACC record`,
+   step 5 of SKILL.md).
 4. Pass (and Scrutineering passed, when it applies): the lane's next job
    starts in the same worktree. Fail: Relay.
 
@@ -63,7 +65,8 @@ Use Fresh tyres for a failed approach. Never automatically escalate cost.
 
 For usable work with a confirmed gap allow one pit stop per attempt. Send the
 finding to the same model in a new session on top of its work, without resetting.
-Record a separate grade ("pit stop 1"), inspect the diff and repeat the check.
+It is the same job: inspect the diff, repeat the check and only then record one grade, with
+`--returns 1 --cause <why>`.
 
 ## Scrutineering
 

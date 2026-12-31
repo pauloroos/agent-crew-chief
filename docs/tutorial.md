@@ -2,7 +2,7 @@
 
 **English** · [Português](tutorial.pt-BR.md)
 
-This walk-through runs ACC v0.19.0 end to end on `examples/hello-crew`, a tiny
+This walk-through runs ACC v0.20.0 end to end on `examples/hello-crew`, a tiny
 Python project that ships with ACC. It has two independent modules, each with
 its own test:
 
@@ -34,7 +34,7 @@ Copy the example **out of** the ACC checkout. Inside it, the lanes and `acc/*`
 branches would land in the ACC repository itself.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief ~/acc
+git clone --branch v0.20.0 https://github.com/pauloroos/agent-crew-chief ~/acc
 mkdir -p ~/scratch && cp -R ~/acc/examples/hello-crew ~/scratch/hello-crew
 cd ~/scratch/hello-crew
 git init -b main
@@ -43,7 +43,7 @@ python3 -m pytest -q
 ```
 
 ```powershell
-git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief $HOME\acc
+git clone --branch v0.20.0 https://github.com/pauloroos/agent-crew-chief $HOME\acc
 New-Item -ItemType Directory -Force $HOME\scratch | Out-Null
 Copy-Item -Recurse $HOME\acc\examples\hello-crew $HOME\scratch\hello-crew
 Set-Location $HOME\scratch\hello-crew
@@ -129,17 +129,22 @@ criteria skips the approval below. This example starts with a plain request.
 
 ## 5. The interview, the spec and the one stop
 
-The request leaves real questions open, so the crew chief asks them first,
-in one message. **Example** (yours will differ in wording):
+The crew chief looks up in the code whatever it can find there by itself. The request still
+leaves real decisions open, so it asks you those first, each with the answer it
+recommends. **Example** (yours will differ in wording):
 
 ```text
 Before I write the spec, two questions:
-1. greet(name, lang="xx") with an unknown language: raise ValueError, or fall back to English?
-2. Should --shout work on either side of the name ("--shout crew" and "crew --shout")?
+1. greet(name, lang="xx") with an unknown language: raise ValueError? I recommend yes: falling
+   back to English would hide a typo in the language.
+2. Should --shout work on either side of the name ("--shout crew" and "crew --shout")? I recommend
+   yes: people often remember a flag last.
 ```
 
-Answer, for example: `1. Raise ValueError. 2. Either side.` Or answer
-`decide for me`: the crew chief then writes its assumptions into `spec.md`.
+Answer `yes` to accept both, or change one: `1. Fall back to English. 2. Yes.` A question that
+depends on your answer comes in the next round (up to 3 rounds, up to 5 questions each).
+Or answer `decide for me`: the crew chief then asks nothing else. Either way, what it assumed is
+in `spec.md`, under Assumptions.
 
 It then writes the spec on a new branch `acc/<slug>` and commits it.
 **Example** of `specs/001-greet-lang-and-shout/tasks.md`:
@@ -155,12 +160,13 @@ It then writes the spec on a new branch `acc/<slug>` and commits it.
 `spec.md` sits next to it (what the user wants, stories, requirements, "done
 when"). `plan.md` is usually absent here: the design is obvious.
 
-Then the **only stop** of the run. Each job now shows its **risk** and the
-**pace** with the lanes and models. **Example:**
+Then the **only stop** of the run. It shows what the chief assumed, and each job
+with its **risk** and the **pace**, the lanes and the models. **Example:**
 
 ```text
 Spec: specs/001-greet-lang-and-shout/ (committed on acc/greet-lang-and-shout)
 Pace: race
+Assumptions: --lang is not a flag of the command line, only an option of greet()
 Lanes, in parallel:
   greet  T001  code  normal  opencode:<model>  included  check: pytest tests/test_greet.py
   cli    T002  code  normal  codex:<model>     included  check: pytest tests/test_cli.py
@@ -195,6 +201,22 @@ ACC score --kind code
 ACC pick --kind code
 ```
 
+See the same grades as a page:
+
+```text
+ACC board --open
+```
+
+It writes `~/.crew-chief/board.html`, prints its path and a summary, and opens it:
+
+```text
+2 delivered, 100% ready the first time (2 of 2), 0.0 returns per job, 0 by a free model
+```
+
+"Ready the first time" comes from `--returns`, which the chief records with each grade: how many
+times it sent the job back after the driver said it was done. From now on every new grade
+rewrites the page; reload it in the browser. `ACC board --demo` shows it full, with sample data.
+
 After a first run each model has `n` 1, so `pick` adds `- not proven yet, try
 another too`: a model needs a score of 70 or more over 2 jobs to be "proven".
 When `~/.crew-chief/models.toml` lists untried models, `score` appends a
@@ -225,7 +247,8 @@ scrutineers' verdicts and error counts, never log text. Then it removes the
 lane worktrees, their branches and `../hello-crew-acc-logs/`.
 
 The final report lists each job with its risk, pace, model, attempts,
-scrutineer scores, outcome, driver scores and anything open.
+scrutineer scores, outcome, driver scores and anything open. It ends with the last
+line of `ACC board`.
 
 ## 9. Did it work?
 
@@ -297,7 +320,8 @@ For a migration of stored greetings, ask for a test proving that existing data
 survives. Only high risk (authentication, money, data or concurrency) gets a
 strong driver and one independent reviewer from another family. If the reviewer
 finds a lost greeting, the chief reproduces it and requests one pit stop on top
-of the work. Recheck the test and the changed risky path.
+of the work. Recheck the test and the changed risky path. It is the same job, so it
+gets one grade, with `--returns 1` and the reason in `--cause`.
 
 Allow one correction per attempt and one Relay per job. Try
 `ACC pick --kind code --max-cost included --exclude opencode:provider/model-a --json`

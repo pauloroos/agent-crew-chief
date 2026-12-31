@@ -2,7 +2,7 @@
 
 [English](tutorial.md) · **Português**
 
-Este passo a passo roda o ACC v0.19.0 de ponta a ponta no `examples/hello-crew`,
+Este passo a passo roda o ACC v0.20.0 de ponta a ponta no `examples/hello-crew`,
 um projeto Python minúsculo que vem com o ACC. Ele tem dois módulos
 independentes, cada um com o seu teste:
 
@@ -35,7 +35,7 @@ Copie o exemplo para **fora** do checkout do ACC. Dentro dele, as trilhas e as
 branches `acc/*` cairiam no próprio repositório do ACC.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief ~/acc
+git clone --branch v0.20.0 https://github.com/pauloroos/agent-crew-chief ~/acc
 mkdir -p ~/scratch && cp -R ~/acc/examples/hello-crew ~/scratch/hello-crew
 cd ~/scratch/hello-crew
 git init -b main
@@ -44,7 +44,7 @@ python3 -m pytest -q
 ```
 
 ```powershell
-git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief $HOME\acc
+git clone --branch v0.20.0 https://github.com/pauloroos/agent-crew-chief $HOME\acc
 New-Item -ItemType Directory -Force $HOME\scratch | Out-Null
 Copy-Item -Recurse $HOME\acc\examples\hello-crew $HOME\scratch\hello-crew
 Set-Location $HOME\scratch\hello-crew
@@ -132,17 +132,22 @@ aceite pula a aprovação abaixo. Este exemplo começa com um pedido comum.
 
 ## 5. A entrevista, a spec e a única parada
 
-O pedido deixa dúvidas reais em aberto, então o chefe de equipe pergunta antes,
-numa mensagem só. **Exemplo** (a redação no seu vai mudar):
+O chefe de equipe procura sozinho no código tudo o que dá para achar lá. O pedido ainda deixa
+decisões reais em aberto, então ele pergunta essas antes, cada uma com a resposta que
+recomenda. **Exemplo** (a redação no seu vai mudar):
 
 ```text
 Antes de escrever a spec, duas perguntas:
-1. greet(name, lang="xx") com um idioma desconhecido: levanta ValueError ou cai para o inglês?
-2. O --shout vale dos dois lados do nome ("--shout crew" e "crew --shout")?
+1. greet(name, lang="xx") com um idioma desconhecido: levanta ValueError? Recomendo que sim: cair
+   para o inglês esconderia um erro de digitação no idioma.
+2. O --shout vale dos dois lados do nome ("--shout crew" e "crew --shout")? Recomendo que sim:
+   é comum lembrar da flag só no fim.
 ```
 
-Responda, por exemplo: `1. Levanta ValueError. 2. Dos dois lados.` Ou responda
-`decide por mim`: aí o chefe de equipe escreve as suposições dele no `spec.md`.
+Responda `sim` para aceitar as duas, ou mude uma: `1. Cai para o inglês. 2. Sim.` Uma pergunta
+que depende da sua resposta vem na rodada seguinte (até 3 rodadas, até 5 perguntas em cada).
+Ou responda `decide por mim`: aí o chefe de equipe não pergunta mais nada. Nos dois casos, o que
+ele supôs fica no `spec.md`, em Assumptions.
 
 Depois ele escreve a spec numa branch nova `acc/<slug>` e faz commit dela.
 **Exemplo** de `specs/001-greet-lang-and-shout/tasks.md`:
@@ -158,12 +163,13 @@ Depois ele escreve a spec numa branch nova `acc/<slug>` e faz commit dela.
 O `spec.md` fica ao lado (o que o usuário quer, histórias, requisitos,
 "pronto quando"). O `plan.md` costuma não aparecer aqui: o desenho é óbvio.
 
-Aí vem a **única parada** da execução. Cada job agora mostra o seu **risco** e
-o **ritmo** junto com as trilhas e os modelos. **Exemplo:**
+Aí vem a **única parada** da execução. Ela mostra o que o chefe supôs e cada job com
+o seu **risco** e o **ritmo**, as trilhas e os modelos. **Exemplo:**
 
 ```text
 Spec: specs/001-greet-lang-and-shout/ (commit em acc/greet-lang-and-shout)
 Ritmo: race
+Suposições: --lang não é uma flag da linha de comando, só uma opção do greet()
 Trilhas, em paralelo:
   greet  T001  code  normal  opencode:<modelo>  included  verificação: pytest tests/test_greet.py
   cli    T002  code  normal  codex:<modelo>     included  verificação: pytest tests/test_cli.py
@@ -198,6 +204,23 @@ ACC score --kind code
 ACC pick --kind code
 ```
 
+Veja as mesmas notas numa página:
+
+```text
+ACC board --open
+```
+
+Ele escreve `~/.crew-chief/board.html`, mostra o caminho e um resumo, e abre a página:
+
+```text
+2 delivered, 100% ready the first time (2 of 2), 0.0 returns per job, 0 by a free model
+```
+
+"Ready the first time" (prontos de primeira) vem do `--returns`, que o chefe grava em cada nota:
+quantas vezes ele devolveu o trabalho depois que o piloto disse que estava pronto. Daqui em diante
+cada nota nova reescreve a página; recarregue no navegador. `ACC board --demo` mostra a página
+cheia, com dados de exemplo.
+
 Depois da primeira execução cada modelo tem `n` 1, então o `pick` acrescenta
 `- not proven yet, try another too`: um modelo precisa de score 70 ou mais em
 2 jobs para ficar "provado". Quando o `~/.crew-chief/models.toml` lista
@@ -228,7 +251,8 @@ vereditos dos fiscais e contagem de erros, nunca texto de log. Depois remove
 os worktrees das trilhas, as branches e `../hello-crew-acc-logs/`.
 
 O relatório final lista cada job com risco, ritmo, modelo, tentativas, notas
-dos fiscais, resultado, notas dos pilotos e qualquer pendência.
+dos fiscais, resultado, notas dos pilotos e qualquer pendência. Termina com a última
+linha do `ACC board`.
 
 ## 9. Funcionou?
 
@@ -302,7 +326,8 @@ Para uma migração das saudações salvas, peça um teste que comprove a preser
 dos dados existentes. Só risco alto (autenticação, dinheiro, dados ou concorrência)
 recebe um piloto forte e um fiscal independente de outra família. Se o fiscal
 encontrar uma saudação perdida, o chefe reproduz a falha e pede um pit stop sobre
-o trabalho existente. Confira o teste e o trecho de risco alterado.
+o trabalho existente. Confira o teste e o trecho de risco alterado. É o mesmo trabalho,
+então recebe uma nota só, com `--returns 1` e o motivo no `--cause`.
 
 Cabe uma correção por tentativa e um Relay por tarefa. Experimente
 `ACC pick --kind code --max-cost included --exclude opencode:provider/model-a --json`

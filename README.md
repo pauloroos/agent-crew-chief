@@ -41,6 +41,9 @@ The crew chief dispatches drivers directly. A race engineer is optional with
 1. A ready Plane card with scope and acceptance criteria approves that scope.
    An approved spec goes through `ACC spec-import` unchanged with its SHA-256 in
    `approved.json`. Otherwise a substantial request gets a spec and one approval
+   stop. The chief looks up the facts itself and asks you only what changes the result,
+   in up to 3 rounds of up to 5 questions, each with the answer it recommends ("yes"
+   accepts it). What it assumed is in `spec.md`, under Assumptions, and is shown at the
    stop. Unattended runs record assumptions and proceed.
 2. Plan up to four independent lanes. Serialize shared files, changing contracts,
    shared migrations and dependencies, even across cards.
@@ -51,7 +54,9 @@ The crew chief dispatches drivers directly. A race engineer is optional with
    Only absent model files allow history alone. An empty list or no eligible
    candidate returns exit 1 and a JSON error with a null pick. Do not dispatch.
 4. Each **Stint** runs in a lane worktree with `templates/driver.md`. The chief
-   checks the diff, reruns the test and logs a grade with `ACC record`.
+   checks the facts of the brief before dispatch and writes in it what it assumes, then
+   checks the diff, reruns the test and logs one grade per job with `ACC record`. A
+   correction is the same job: it goes in `--returns` and `--cause`.
    Allow one pit stop per attempt on the existing work and one **Relay** per job
    at the same ceiling. Repeat `--exclude agent:model` for every failed model.
    Fresh tyres requires a stopped dispatch, verified base and exclusive worktree
@@ -157,7 +162,9 @@ one project helps the pick in the next.
 `ACC record` refuses two sure mistakes: a `pass` with a score below 40 (the
 scale is 0 to 100, so 8 out of 10 is 80) and, outside a git repository, a grade
 without `--project`. A model that is not in your `models.toml` is recorded, with
-a warning. Commands that read the ledger skip a line they cannot read as a
+a warning. When the model is in that list, the cost written there is recorded, even with
+another `--cost`, and a line on stderr says so. `--project` takes a path or `owner/repo` too and
+keeps the last part. Commands that read the ledger skip a line they cannot read as a
 grade and say how many on stderr; the line stays in the file.
 
 **How `pick` chooses:** among the models with score ≥ 70 over ≥ 2 jobs, it
@@ -166,6 +173,63 @@ none qualifies yet, it names a model from your `models.toml` that has no grade f
 that kind of work, the cheapest tier first. Only when all of them have been tried
 does it name the best score so far (a tie goes to the cheaper) and say "not proven
 yet". `--max-cost` drops every model above that tier first.
+
+### Returns and causes
+
+The score says how good the work was in the end. Two more options of `ACC record` say
+what it took to get there:
+
+- `--returns <n>`: how many times the chief sent the job back after the driver said it was
+  done. 0 means it was ready the first time. What the chief fixed itself does not count.
+- `--cause <a,b>`: what was wrong, separated by commas. It also goes with `--returns 0`,
+  when the chief fixed a detail or the provider went down.
+
+| Cause | What it means |
+| --- | --- |
+| `brief` | the request was incomplete or wrong |
+| `missed` | part of the request was not done |
+| `screen` | the look of the screen was wrong |
+| `polish` | the finishing was missing: text, spacing, small details |
+| `real-data` | it failed only with real data |
+| `regression` | it broke something that worked |
+| `bloat` | there was too much code for the job |
+| `rule` | it broke a rule of the project |
+| `after-merge` | the problem showed up after the merge |
+| `stopped` | the driver stopped halfway |
+| `provider` | the model's provider went down or refused the call |
+| `tooling` | the machine or a tool got in the way |
+| `external` | it waited for someone outside the crew |
+
+Another word (letters, digits and hyphens, 40 at most) is accepted and shown as written.
+Grades without these fields still count for `score` and `pick`, which do not read them.
+
+### The scoreboard as a page
+
+`ACC board` writes `~/.crew-chief/board.html` (next to the ledger) and prints its path and a
+one-line summary:
+
+```text
+page: /home/you/.crew-chief/board.html
+77 delivered, 56% ready the first time (40 of 72), 0.5 returns per job, 31 by a free model
+```
+
+![The scoreboard page with sample data](assets/board.png)
+
+The page has filters by project, kind and cost, the deliveries per day, week or month, why
+jobs came back, a before and after for a day you choose, and the models. It is in English or
+Portuguese, following your browser, with a button to switch. Reviews and coordination are not
+counted.
+
+- **Once it exists, it stays up to date:** `ACC record`, `merge`, `import` and `sync` rewrite
+  it. Delete the file to stop that.
+- `ACC board --demo` writes `board-demo.html` with sample data, to see it before you have grades.
+- `ACC board --open` opens it in the browser.
+- `ACC board --serve [port]` shows it at `http://127.0.0.1:8765/`, to this computer only, until
+  Ctrl+C. Port 0 picks a free one.
+
+It is one file, with no network access and no model involved. It holds project names, kinds,
+models, costs, dates and numbers, never the title or the note of a job, and `ACC sync` does not
+send it.
 
 ## Scores on several machines
 
@@ -296,6 +360,8 @@ Talk to your agent; start with "ACC". Example prompts:
   `src/api/list.py` and add a test."*
 - Feature (spec, one approval stop): *"ACC, add CSV export to the reports page:
   a button, an endpoint and tests."*
+- How it is going: *"ACC, how are the models doing?"* The answer is the last line of
+  `ACC board` and the path of the page.
 - Research or review: *"ACC, review the auth module for security issues and
   compare two models on it."* / *"ACC, research how we could cache the search
   results; no code changes."*
@@ -307,7 +373,7 @@ Steering a run:
 - **Limit cost:** say "free models only" or "nothing above included"; the
   crew chief passes `--max-cost free|included|cheap|paid` to `ACC pick`.
 
-The fourteen commands. `ACC` is `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
+The fifteen commands. `ACC` is `python3 -I .agents/skills/crew-chief/scripts/crew-chief.py`
 (or `.claude/skills/...`) in a project where the skill is installed, and the same
 path under `~/` when it is installed for the whole machine. On Windows it is
 `python -I`:
@@ -315,8 +381,9 @@ path under `~/` when it is installed for the whole machine. On Windows it is
 ```text
 ACC models [--json]            # your declared models, with their scores
 ACC pick --kind code [--max-cost free|included|cheap|paid] [--json]
-ACC record --kind code --agent opencode --model <model> --cost free --outcome pass --score 85 --minutes 12 [--effort <e>] [--lane <lane>] [--job "<title>"] [--note "<why>"] [--project <name>]
+ACC record --kind code --agent opencode --model <model> --cost free --outcome pass --score 85 --minutes 12 [--returns <n>] [--cause <a,b>] [--effort <e>] [--lane <lane>] [--job "<title>"] [--note "<why>"] [--project <name>]
 ACC score [--kind code] [--project <name>] [--json]
+ACC board [--demo] [--open] [--serve [<port>]]  # the scoreboard as a page, board.html next to the ledger
 ACC import /path/to/project     # grades kept by ACC 0.6 in docs/crew-chief/jobs
 ACC summary --job <slug> [--pr <url>] [--rc 1] [--logs <dir>] [--spec <folder>]  # one line about this run, before the logs go
 ACC merge <file>                # merge a ledger file copied from another machine
@@ -339,12 +406,12 @@ You need Python 3.11+, git, and at least one agent CLI (`claude`, `codex` or
 the commands below say `python3`.
 
 ```bash
-git clone --branch v0.19.0 https://github.com/pauloroos/agent-crew-chief
+git clone --branch v0.20.0 https://github.com/pauloroos/agent-crew-chief
 python3 agent-crew-chief/install.py /path/to/project
 ```
 
-No git? Download `agent-crew-chief-v0.19.0.zip` from the
-[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.19.0),
+No git? Download `agent-crew-chief-v0.20.0.zip` from the
+[releases](https://github.com/pauloroos/agent-crew-chief/releases/tag/v0.20.0),
 unzip it and run `python3 install.py /path/to/project` from the unzipped folder.
 
 `install.py` copies the skill and the kit into `.claude/skills/`,
@@ -374,7 +441,7 @@ Then tell your agent "ACC, do X".
 
 ```bash
 git -C agent-crew-chief fetch --tags
-git -C agent-crew-chief checkout v0.19.0
+git -C agent-crew-chief checkout v0.20.0
 python3 agent-crew-chief/install.py /path/to/project
 ```
 
@@ -399,6 +466,9 @@ The kit is vendored under its own MIT licenses (versions in each `VERSION` file)
   see [vendor/superpowers/LICENSE](vendor/superpowers/LICENSE).
 - [ponytail](https://github.com/DietrichGebert/ponytail) v5.3.2 by
   DietrichGebert: see [vendor/ponytail/LICENSE](vendor/ponytail/LICENSE).
+
+The interview in rounds, with a recommended answer for each question, follows the idea of
+`grilling`, from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). Nothing of it is copied here.
 
 ## Smoke test before the pull request
 
